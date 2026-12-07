@@ -230,3 +230,6 @@ data/processed/
 outputs/
 logs/
 report/build/
+# Report inputs with personal data, and screenshots (they go in the report, not the repo)
+report/group.json
+report/screenshots/

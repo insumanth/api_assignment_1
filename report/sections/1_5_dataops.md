@@ -58,6 +58,12 @@ This machine: `python -m hotel_dataops.flows.serve`  (polls Prefect Cloud and ex
 | Run time | about 30 seconds per run (about 25% of the 2-minute window) |
 | Shutdown | Stopping the process (Ctrl+C) pauses the schedule in Prefect Cloud |
 
+[[screenshot: pc_02_deployment | Prefect Cloud: deployment hotel-pipeline-every-2-min with its 2-minute cron schedule]]
+
+[[screenshot: pc_03_runs | Prefect Cloud: run history, one completed run every 2 minutes]]
+
+[[screenshot: pc_04_run_graph | Prefect Cloud: a run's graph with the 1.3 and 1.4 sub-flows and every task]]
+
 Start the schedule:
 
 ```bash
@@ -77,6 +83,8 @@ uv run python -m hotel_dataops.flows.serve --once
 | Prefect Cloud: run logs | Every step's own log lines (row counts, values imputed, checks passed, correlations found, model scores), plus Prefect's state changes for every flow and task run. Pipeline loggers are forwarded with `PREFECT_LOGGING_EXTRA_LOGGERS=hotel_dataops` |
 | Prefect Cloud: run and task states | Scheduled → Pending → Running → Completed/Failed, with start time and duration for each of the 27 runs per pipeline execution (3 flow runs + 24 task runs) |
 | Local file `logs/pipeline.log` | The same pipeline and run logs, rotating at 5 MB × 3 files |
+
+[[screenshot: pc_06_logs | Prefect Cloud: logs of a scheduled run, including the pipeline's own step logs]]
 
 Example log lines from one scheduled run:
 
@@ -103,6 +111,12 @@ Every run publishes **24 artifacts** to Prefect Cloud: 23 tables and 1 markdown 
 | Model | `model-comparison`, `model-thresholds` |
 | Run report | `hotel-pipeline-run-report`: stage durations, row ledger, quality checks, top 5 drivers, model metrics |
 
+[[screenshot: pc_07_artifacts | Prefect Cloud: artifacts published by the pipeline]]
+
+[[screenshot: pc_08_run_report | Prefect Cloud: the markdown run report artifact]]
+
+[[screenshot: pc_01_dashboard | Prefect Cloud: workspace dashboard (cloud dashboard of the application)]]
+
 Charts (PNG) are written to `outputs/charts/` on every run and appear in this report and the web dashboard. Prefect's image artifacts need a publicly hosted image URL, so the cloud dashboard holds the tables and the markdown summary instead.
 
 ## Reliability and data-quality controls
@@ -115,6 +129,8 @@ Charts (PNG) are written to `outputs/charts/` on every run and appear in this re
 | Concurrency | Limit 1, so runs never overlap |
 | Failure alert | A Prefect Cloud automation emails when a run of this flow ends in Failed or Crashed (screenshot in the evidence section) |
 | Built-in automations | Prefect Cloud's default "Unresponsive run detection" and "Cancellation recovery" are enabled |
+
+[[screenshot: pc_09_automation | Prefect Cloud: automation that emails on a failed or crashed run]]
 
 ## Testing
 

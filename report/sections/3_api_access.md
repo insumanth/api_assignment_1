@@ -41,6 +41,8 @@ All application details come from **Prefect Cloud's built-in REST API**, which i
 | 7 | Logs of the latest run | 102 log records, ending "Pipeline finished in 31.4s: 119,390 -> 87,228 rows, selected model Random Forest" |
 | 8 | Latest run report | Markdown artifact `hotel-pipeline-run-report` with stage durations, row ledger, checks, drivers and model metrics |
 
+[[screenshot: term_01_app_details | show_app_details: eight application details read from the Prefect Cloud REST API]]
+
 **Sample response: GET `/deployments/name/hotel-cancellation-pipeline/hotel-pipeline-every-2-min` → 200 OK (fields abridged)**
 
 ```json
@@ -92,7 +94,11 @@ Future scheduled runs have no start time yet, so the state filter keeps them out
 | 13 | Invalid filter body | POST | **422** | 422 | error names field `limit` | PASS |
 | 14 | Invalid API key | GET | **401** | 401 | request rejected | PASS |
 
-**14/14 passed against Prefect Cloud.** The flow run created by check 10 (`pipeline-20261207-235729`, tagged `triggered-via-api`) was then executed and Completed.
+**14/14 passed against Prefect Cloud.**
+
+The flow run created by check 10 (`pipeline-20261207-235729`, tagged `triggered-via-api`) was then executed and Completed.
+
+[[screenshot: term_02_api_checks | api_checks: 14 status-code tests passing against Prefect Cloud]]
 
 ### Status codes verified
 
@@ -119,4 +125,16 @@ Future scheduled runs have no start time yet, so the state filter keeps them out
 - Every request has Postman tests for its status code and response time (< 3 s), plus body checks.
 - The environment file `postman/prefect-cloud.postman_environment.json` holds placeholders only. `baseUrl` and `apiKey` (a secret variable) are filled in inside Postman.
 
-*Screenshots (Postman app): individual requests for 200, 201, 401, 404 and 422, and the Collection Runner summary showing every test passing.*
+[[screenshot: pm_01_flow_200 | Postman: GET flow by name, 200 OK with tests passing]]
+
+[[screenshot: pm_02_task_runs_200 | Postman: POST task runs filter, 200 OK]]
+
+[[screenshot: pm_03_create_run_201 | Postman: POST create flow run, 201 Created]]
+
+[[screenshot: pm_04_not_found_404 | Postman: unknown flow run id, 404 Not Found]]
+
+[[screenshot: pm_05_invalid_body_422 | Postman: invalid filter body, 422 Unprocessable Entity]]
+
+[[screenshot: pm_06_bad_key_401 | Postman: invalid API key, 401 Unauthorized]]
+
+[[screenshot: pm_07_runner | Postman Collection Runner: all requests and tests passing]]

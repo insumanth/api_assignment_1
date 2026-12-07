@@ -8,7 +8,7 @@ Chart colours are fixed throughout: **blue = not cancelled**, **orange = cancell
 
 Pearson (linear) and Spearman (rank) correlations were calculated for 19 numeric features and the target.
 
-*Figure: `09_pearson_heatmap.png`.*
+[[chart: 09_pearson_heatmap | Pearson correlation between numeric features and the target]]
 
 **Correlation with the target (`is_canceled`)**
 
@@ -70,7 +70,7 @@ Cramér's V measures the association between two categorical variables, from 0 (
 | `meal` | 5 | 0.064 | < 0.001 |
 | `reserved_room_type` | 9 | 0.056 | < 0.001 |
 
-*Figure: `04_cancellation_by_category.png`.*
+[[chart: 04_cancellation_by_category | Bivariate: cancellation rate by deposit type, market segment, customer type and hotel]]
 
 - **Deposit type:** non-refundable bookings cancel **95%** of the time (1,037 bookings) vs 27% with no deposit. This well-known quirk of the dataset suggests that non-refundable bookings, often made through agents for groups, are released in bulk. It is not a sign that guests who pay up front cancel more.
 - **Market segment:** online travel agents (Online TA, 59% of bookings) cancel 35%, while corporate and direct bookings cancel 12–15%. "Undefined" (100%) covers only 2 bookings.
@@ -80,7 +80,7 @@ Cramér's V measures the association between two categorical variables, from 0 (
 
 ## 4. Categorical vs categorical (Cramér's V matrix)
 
-*Figure: `10_cramers_v_heatmap.png`.*
+[[chart: 10_cramers_v_heatmap | Cramér's V between categorical features]]
 
 | Pair | Cramér's V | Meaning |
 |---|---:|---|
@@ -109,7 +109,7 @@ The correlation ratio η (0 to 1) measures how much of a numeric feature's varia
 
 Four features were binned to show how the cancellation rate changes across their range. Lead time, stay length and special requests use fixed, meaningful edges. ADR uses quintiles (five equal-sized price bands).
 
-*Figure: `05_cancellation_by_bins.png`.*
+[[chart: 05_cancellation_by_bins | Bivariate: cancellation rate by binned lead time, price, stay length and special requests]]
 
 | Feature | Bin | Bookings | Share | Cancellation rate |
 |---|---|---:|---:|---:|
@@ -161,7 +161,7 @@ Feature importance was measured three ways, because each method has a known weak
 - **Permutation importance** measures how much the model's ROC-AUC drops on held-out bookings when one feature is shuffled. It does not have that bias.
 - **Mutual information** is a model-free measure of how much a feature tells us about the target.
 
-*Figure: `11_feature_importance.png`.*
+[[chart: 11_feature_importance | Feature importance by three methods]]
 
 | Feature | RF importance | Permutation (AUC drop) | Mutual info | Mean rank |
 |---|---:|---:|---:|---:|
@@ -193,6 +193,18 @@ The permutation test confirms that `country` and `agent` really matter, and are 
 | `09_pearson_heatmap.png` | Correlation | Numeric correlation matrix |
 | `10_cramers_v_heatmap.png` | Correlation | Categorical association matrix |
 | `11_feature_importance.png` | Importance | Three importance methods side by side |
+
+[[chart: 01_target_balance | Univariate: target balance]]
+
+[[chart: 02_numeric_distributions | Univariate: distributions of key numeric features]]
+
+[[chart: 03_categorical_counts | Univariate: bookings per category]]
+
+[[chart: 06_boxplots_by_outcome | Bivariate: lead time and price by outcome]]
+
+[[chart: 07_monthly_cancellation | Bivariate: cancellation rate by arrival month and hotel]]
+
+[[chart: 08_lead_time_vs_adr | Bivariate: lead time vs price, coloured by outcome]]
 
 ## Key insights
 

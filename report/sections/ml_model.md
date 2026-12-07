@@ -39,7 +39,11 @@ Stratifying keeps the cancellation rate the same in both sets. Both models use c
 | Logistic Regression | 0.748 | 0.528 | 0.797 | 0.635 | 0.840 | 0.833 | 0.3 s |
 | **Random Forest (selected)** | **0.828** | **0.652** | **0.800** | **0.719** | **0.905** | 0.967 | 1.0 s |
 
-*Figures: `14_model_comparison.png`, `12_roc_curves.png`, `13_confusion_matrices.png`.*
+[[chart: 14_model_comparison | Model comparison on the held-out test set]]
+
+[[chart: 12_roc_curves | ROC curves on the held-out test set]]
+
+[[chart: 13_confusion_matrices | Confusion matrices on the test set (threshold 0.5)]]
 
 **Selection criterion:** the highest ROC-AUC on the held-out test set, with F1 to break ties. ROC-AUC measures how well a model ranks risky bookings above safe ones, whatever threshold the hotel later chooses. The **Random Forest** wins on every metric: ROC-AUC 0.905 vs 0.840, F1 0.719 vs 0.635.
 

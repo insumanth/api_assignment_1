@@ -78,6 +78,14 @@ Fields left out take sensible defaults (no children, no special requests, agent 
 | Cancellation risk estimator | Form → probability bar, risk band, prediction | predict |
 | API endpoint directory | Every endpoint with method, description and a link for GET endpoints | application |
 
+[[screenshot: db_01_overview | Dashboard: tiles, scheduled run history and stage status from Prefect Cloud]]
+
+[[screenshot: db_02_cleaning_eda | Dashboard: row ledger, quality checks, top drivers and EDA chart tabs]]
+
+[[screenshot: db_03_predict | Dashboard: model comparison and cancellation-risk estimator]]
+
+[[screenshot: db_04_swagger | Swagger/OpenAPI documentation of the FastAPI service]]
+
 States are shown as a badge with an icon and a word (✓ Completed, ✕ Failed/Crashed, ● Running), never colour alone.
 
 ## Testing
