@@ -1,14 +1,35 @@
 [project]
-name = "api"
+name = "hotel-dataops"
 version = "0.1.0"
-description = "Add your description here"
+description = "Hotel booking cancellation: Prefect Cloud DataOps pipeline (ingest, pre-process, EDA, model) with API access."
 readme = "README.md"
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "fastapi>=0.165.2",
+    "httpx>=0.29.0",
+    "joblib>=1.6.0",
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
+    "pandas>=3.1.2",
+    "prefect>=3.9",
+    "pydantic-settings>=2.16.4",
+    "python-docx>=1.2.0",
+    "python-dotenv>=1.2.4",
+    "scikit-learn>=1.9.1",
+    "scipy>=1.18.1",
+    "seaborn>=0.13.2",
+    "uvicorn[standard]>=0.56.0",
+]
 
 [project.scripts]
-api = "api:main"
+hotel-dataops = "hotel_dataops:main"
 
 [build-system]
 requires = ["uv_build>=0.13.13,<0.14.0"]
 build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pytest>=9.2.0",
+    "ruff>=0.17.6",
+]

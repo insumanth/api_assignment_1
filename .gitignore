@@ -222,3 +222,11 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 docs/
+
+# Project: local planning notes and generated data/outputs
+planning/
+data/raw/
+data/processed/
+outputs/
+logs/
+report/build/
