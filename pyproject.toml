@@ -39,3 +39,7 @@ line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+filterwarnings = [
+    # third-party: FastAPI's TestClient still uses httpx
+    "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]

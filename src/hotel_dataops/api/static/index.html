@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hotel Cancellation Pipeline · Dashboard</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+<header class="top">
+  <div>
+    <p class="eyebrow">Cloud DataOps · Prefect Cloud · FastAPI</p>
+    <h1>Hotel Booking Cancellation Pipeline</h1>
+    <p class="sub">Ingest → pre-process (1.3) → EDA (1.4) → model, every 2 minutes. Status is read live from Prefect Cloud's REST API.</p>
+  </div>
+  <div class="actions">
+    <button id="trigger" class="primary">▶ Run pipeline now</button>
+    <a class="button" href="/docs" target="_blank">API documentation</a>
+    <a class="button" id="prefect-link" href="#" target="_blank">Open in Prefect Cloud</a>
+  </div>
+</header>
+<p id="trigger-msg" class="notice" hidden></p>
+
+<main>
+  <section class="tiles">
+    <article class="tile">
+      <h3>Latest run</h3>
+      <p class="big" id="t-state">–</p>
+      <p class="meta" id="t-state-meta">loading…</p>
+    </article>
+    <article class="tile">
+      <h3>Schedule</h3>
+      <p class="big mono" id="t-cron">–</p>
+      <p class="meta" id="t-next">loading…</p>
+    </article>
+    <article class="tile">
+      <h3>Runs</h3>
+      <p class="big" id="t-runs">–</p>
+      <p class="meta" id="t-runs-meta">loading…</p>
+    </article>
+    <article class="tile">
+      <h3>Clean records</h3>
+      <p class="big" id="t-rows">–</p>
+      <p class="meta" id="t-rows-meta">loading…</p>
+    </article>
+    <article class="tile">
+      <h3>Model</h3>
+      <p class="big" id="t-model">–</p>
+      <p class="meta" id="t-model-meta">loading…</p>
+    </article>
+  </section>
+
+  <section class="grid two">
+    <article class="card">
+      <header><h2>Scheduled run history</h2><span class="hint">Prefect Cloud · refreshes every 15 s</span></header>
+      <table id="history"><thead><tr><th>Run</th><th>State</th><th>Started</th><th class="num">Seconds</th><th>Trigger</th></tr></thead><tbody></tbody></table>
+    </article>
+    <article class="card">
+      <header><h2>Stages of the latest completed run</h2><span class="hint" id="stages-run">–</span></header>
+      <ol id="stages" class="stages"></ol>
+    </article>
+  </section>
+
+  <section class="grid two">
+    <article class="card">
+      <header><h2>1.3 Data cleaning: row ledger</h2><span class="hint" id="ledger-updated">–</span></header>
+      <table id="ledger"><thead><tr><th>Step</th><th class="num">Before</th><th class="num">After</th><th class="num">Removed</th></tr></thead><tbody></tbody></table>
+      <h4>Quality checks</h4>
+      <ul id="checks" class="checks"></ul>
+    </article>
+    <article class="card">
+      <header><h2>1.4 Top cancellation drivers</h2><span class="hint">mean rank of 3 methods</span></header>
+      <table id="drivers"><thead><tr><th>Feature</th><th class="num">RF</th><th class="num">Permutation</th><th class="num">Mutual info</th></tr></thead><tbody></tbody></table>
+    </article>
+  </section>
+
+  <section class="card">
+    <header><h2>1.4 Exploratory data analysis</h2><span class="hint">charts redrawn on every run</span></header>
+    <div id="chart-tabs" class="tabs" role="tablist"></div>
+    <figure class="chart"><img id="chart-img" alt="EDA chart"><figcaption id="chart-cap"></figcaption></figure>
+  </section>
+
+  <section class="grid two">
+    <article class="card">
+      <header><h2>Model comparison</h2><span class="hint" id="model-trained">held-out 20% test set</span></header>
+      <table id="models"><thead><tr><th>Model</th><th class="num">Accuracy</th><th class="num">Precision</th><th class="num">Recall</th><th class="num">F1</th><th class="num">ROC-AUC</th></tr></thead><tbody></tbody></table>
+      <p class="meta" id="model-criterion"></p>
+    </article>
+    <article class="card">
+      <header><h2>Cancellation risk estimator</h2><span class="hint">POST /api/predict</span></header>
+      <form id="predict" class="form">
+        <label>Hotel<select name="hotel"><option>City Hotel</option><option>Resort Hotel</option></select></label>
+        <label>Lead time (days)<input name="lead_time" type="number" value="120" min="0" max="800"></label>
+        <label>Arrival month<select name="arrival_date_month"></select></label>
+        <label>Weekend nights<input name="stays_in_weekend_nights" type="number" value="1" min="0" max="30"></label>
+        <label>Week nights<input name="stays_in_week_nights" type="number" value="3" min="0" max="60"></label>
+        <label>Adults<input name="adults" type="number" value="2" min="0" max="10"></label>
+        <label>Children<input name="children" type="number" value="0" min="0" max="10"></label>
+        <label>Price per night (ADR)<input name="adr" type="number" value="110" min="0" max="1000" step="0.01"></label>
+        <label>Deposit<select name="deposit_type"><option>No Deposit</option><option>Non Refund</option><option>Refundable</option></select></label>
+        <label>Market segment<select name="market_segment"><option>Online TA</option><option>Offline TA/TO</option><option>Direct</option><option>Groups</option><option>Corporate</option></select></label>
+        <label>Customer type<select name="customer_type"><option>Transient</option><option>Transient-Party</option><option>Contract</option><option>Group</option></select></label>
+        <label>Country (ISO-3)<input name="country" value="PRT" maxlength="10"></label>
+        <label>Parking spaces<input name="required_car_parking_spaces" type="number" value="0" min="0" max="8"></label>
+        <label>Special requests<input name="total_of_special_requests" type="number" value="0" min="0" max="5"></label>
+        <label>Previous cancellations<input name="previous_cancellations" type="number" value="0" min="0" max="30"></label>
+        <button class="primary" type="submit">Estimate risk</button>
+      </form>
+      <div id="prediction" class="prediction" hidden>
+        <p class="big" id="p-value">–</p>
+        <div class="bar"><span id="p-bar"></span></div>
+        <p class="meta" id="p-meta"></p>
+      </div>
+    </article>
+  </section>
+
+  <section class="card">
+    <header><h2>Available API endpoints</h2><span class="hint">full schemas at <a href="/docs">/docs</a></span></header>
+    <table id="endpoints"><thead><tr><th>Method</th><th>Endpoint</th><th>Description</th><th>Open</th></tr></thead><tbody></tbody></table>
+  </section>
+</main>
+<footer>Hotel Booking Demand dataset (Antonio, de Almeida &amp; Nunes, 2019) · AIMLCZG549 Assignment 1</footer>
+<script src="/static/app.js"></script>
+</body>
+</html>

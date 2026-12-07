@@ -28,6 +28,8 @@ import pandas as pd
 from prefect import flow, get_run_logger, task
 from prefect.artifacts import create_markdown_artifact, create_table_artifact
 from prefect.cache_policies import NO_CACHE
+from prefect.context import FlowRunContext, TaskRunContext
+from prefect.logging.handlers import APILogHandler
 from prefect.runtime import flow_run
 
 from hotel_dataops import __version__
@@ -48,18 +50,37 @@ MAX_ARTIFACT_ROWS = 60
 # --- Helpers ---------------------------------------------------------------------------
 
 
-def configure_file_logging(log_dir: Path | None = None) -> Path:
-    """Also write pipeline and Prefect run logs to logs/pipeline.log (rotating, 3 x 5 MB)."""
+class RunLogHandler(APILogHandler):
+    """Prefect's API log handler, but silent for records logged outside a flow/task run
+    (for example when the pipeline modules are used directly or in tests)."""
+
+    def emit(self, record: logging.LogRecord) -> None:
+        if FlowRunContext.get() is None and TaskRunContext.get() is None:
+            return
+        super().emit(record)
+
+
+def configure_logging(log_dir: Path | None = None) -> Path:
+    """Send pipeline logs to Prefect Cloud and to logs/pipeline.log (rotating, 3 x 5 MB).
+
+    Called at the start of every flow run, because scheduled runs execute in a fresh
+    subprocess: logger levels and handlers set in the serving process do not carry over.
+    """
     log_dir = log_dir or get_settings().logs_dir
     log_dir.mkdir(parents=True, exist_ok=True)
     path = log_dir / "pipeline.log"
-    handler = RotatingFileHandler(path, maxBytes=5_000_000, backupCount=3)
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)-7s %(name)s | %(message)s"))
+    file_handler = RotatingFileHandler(path, maxBytes=5_000_000, backupCount=3)
+    file_handler.setFormatter(
+        logging.Formatter("%(asctime)s %(levelname)-7s %(name)s | %(message)s")
+    )
     for name in ("hotel_dataops", "prefect.flow_runs", "prefect.task_runs"):
         lg = logging.getLogger(name)
         if not any(getattr(h, "baseFilename", None) == str(path) for h in lg.handlers):
-            lg.addHandler(handler)
+            lg.addHandler(file_handler)
         lg.setLevel(logging.INFO)
+    pipeline_logger = logging.getLogger("hotel_dataops")
+    if not any(isinstance(h, APILogHandler) for h in pipeline_logger.handlers):
+        pipeline_logger.addHandler(RunLogHandler())  # step logs appear in the Cloud run logs
     return path
 
 
@@ -147,8 +168,8 @@ def preprocessing_workflow(raw_path: str, processed_dir: str) -> preprocess.Prep
     out = Path(processed_dir)
     out.mkdir(parents=True, exist_ok=True)
     result.clean.to_pickle(out / "hotels_clean.pkl")  # keeps dtypes for the EDA hand-off
-    result.clean.to_csv(out / "hotels_clean.csv", index=False)
-    result.normalised.to_csv(out / "hotels_normalised.csv", index=False)
+    # Clean/normalised CSVs + every 1.3 table, read by the FastAPI dashboard
+    preprocess.save_outputs(result, out, get_settings().outputs_dir / "preprocessing")
     publish_preprocessing(result)
     return result
 
@@ -192,6 +213,7 @@ def eda_workflow(clean_path: str, charts_dir: str) -> eda.EdaResult:
     clean = pd.read_pickle(clean_path)
     result = eda.run_eda(clean, runner=prefect_runner)
     draw_charts(result, charts_dir)
+    eda.save_tables(result, get_settings().outputs_dir / "eda")  # read by the FastAPI dashboard
     publish_eda(result)
     return result
 
@@ -284,6 +306,7 @@ def publish_report(markdown: str) -> None:
 @flow(name=FLOW_NAME, flow_run_name=_run_name("pipeline"), log_prints=True)
 def hotel_pipeline(dataset_url: str | None = None, n_estimators: int = 150) -> dict:
     """Ingest, pre-process (1.3), analyse (1.4) and model hotel booking cancellations."""
+    configure_logging()
     log = get_run_logger()
     settings = get_settings()
     durations: dict[str, float] = {}

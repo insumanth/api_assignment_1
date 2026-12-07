@@ -73,6 +73,13 @@ def test_pipeline_flow_runs_end_to_end(isolated_project: Path) -> None:
             )
             assert report and "row ledger" in report[0].data
 
+    log_file = isolated_project / "logs" / "pipeline.log"
+    text = log_file.read_text()
+    assert "hotel_dataops.pipeline.preprocess" in text and "Finished in state" in text
+
     charts = list((isolated_project / "outputs" / "charts").glob("*.png"))
     assert len(charts) == 14
-    assert (isolated_project / "outputs" / "models" / "metrics.json").exists()
+    outputs = isolated_project / "outputs"
+    assert (outputs / "models" / "metrics.json").exists()
+    assert (outputs / "preprocessing" / "row_ledger.csv").exists()
+    assert (outputs / "eda" / "feature_importance.csv").exists()

@@ -14,16 +14,15 @@ from dotenv import load_dotenv
 
 from hotel_dataops.config import PROJECT_ROOT
 
-# Must happen before Prefect is imported: Prefect reads these settings at import time.
+# Load the Prefect Cloud URL and key before Prefect is imported (it reads them on import).
 load_dotenv(PROJECT_ROOT / ".env")
-os.environ.setdefault("PREFECT_LOGGING_EXTRA_LOGGERS", "hotel_dataops")
 
 from hotel_dataops import __version__
 from hotel_dataops.flows.pipeline_flow import (
     CRON,
     DEPLOYMENT_NAME,
     TAGS,
-    configure_file_logging,
+    configure_logging,
     hotel_pipeline,
 )
 
@@ -33,7 +32,7 @@ def main() -> None:
     parser.add_argument("--once", action="store_true", help="run the flow once and exit")
     args = parser.parse_args()
 
-    log_path = configure_file_logging()
+    log_path = configure_logging()
     print(f"Prefect API: {os.environ.get('PREFECT_API_URL', '(not set)').split('/accounts')[0]}")
     print(f"Local log file: {log_path}")
 
