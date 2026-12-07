@@ -22,6 +22,7 @@ from sklearn.inspection import permutation_importance
 from sklearn.model_selection import train_test_split
 
 from hotel_dataops.pipeline.ingest import TARGET
+from hotel_dataops.pipeline.steps import StepRunner, run_directly
 
 logger = logging.getLogger(__name__)
 
@@ -414,20 +415,29 @@ def feature_importance(
 # --- Orchestration ---------------------------------------------------------------------
 
 
-def run_eda(clean: pd.DataFrame) -> EdaResult:
-    """Run every 1.4 analysis step on the clean data and collect the tables."""
-    tables: dict[str, pd.DataFrame] = {}
-    pearson, spearman, tables["correlation_with_target"], tables["strongest_feature_pairs"] = (
-        correlation_matrices(clean)
-    )
-    tables["point_biserial"] = point_biserial(clean)
-    tables["categorical_vs_target"] = categorical_vs_target(clean)
-    cramers = categorical_matrix(clean)
-    tables["numeric_vs_categorical_eta"] = numeric_vs_categorical(clean)
+def run_eda(clean: pd.DataFrame, *, runner: StepRunner = run_directly) -> EdaResult:
+    """Run every 1.4 analysis step on the clean data and collect the tables.
 
-    binned, tables["binning"] = add_bins(clean)
-    X, y, tables["encoding"] = encode(binned)
-    tables["feature_importance"] = feature_importance(X, y)
+    `runner` decides how each step executes: a plain call by default, a Prefect task
+    when called from the flow.
+    """
+    run = runner
+    tables: dict[str, pd.DataFrame] = {}
+    pearson, spearman, tables["correlation_with_target"], tables["strongest_feature_pairs"] = run(
+        "1.4.1 Correlation coefficients", correlation_matrices, clean
+    )
+    tables["point_biserial"] = run("1.4.2 Numeric vs target", point_biserial, clean)
+    tables["categorical_vs_target"] = run(
+        "1.4.3 Categorical vs target", categorical_vs_target, clean
+    )
+    cramers = run("1.4.4 Categorical vs categorical", categorical_matrix, clean)
+    tables["numeric_vs_categorical_eta"] = run(
+        "1.4.5 Numeric vs categorical", numeric_vs_categorical, clean
+    )
+
+    binned, tables["binning"] = run("1.4.6 Binning", add_bins, clean)
+    X, y, tables["encoding"] = run("1.4.7 Encoding", encode, binned)
+    tables["feature_importance"] = run("1.4.8 Feature importance", feature_importance, X, y)
 
     tables["pearson_matrix"] = pearson.reset_index(names="feature")
     tables["spearman_matrix"] = spearman.reset_index(names="feature")

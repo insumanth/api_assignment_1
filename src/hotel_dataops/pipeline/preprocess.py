@@ -20,6 +20,7 @@ from sklearn.preprocessing import MinMaxScaler
 
 from hotel_dataops.config import get_settings
 from hotel_dataops.pipeline.ingest import TARGET, DataValidationError, ValidationCheck, read_raw
+from hotel_dataops.pipeline.steps import StepRunner, run_directly
 
 logger = logging.getLogger(__name__)
 
@@ -423,30 +424,39 @@ def validate_clean(df: pd.DataFrame, *, adr_cap: float = ADR_CAP) -> list[Valida
 # --- Orchestration -------------------------------------------------------------------
 
 
-def run_preprocessing(raw: pd.DataFrame, *, adr_cap: float = ADR_CAP) -> PreprocessResult:
-    """Run every 1.3 step in order and collect the evidence tables."""
+def run_preprocessing(
+    raw: pd.DataFrame, *, adr_cap: float = ADR_CAP, runner: StepRunner = run_directly
+) -> PreprocessResult:
+    """Run every 1.3 step in order and collect the evidence tables.
+
+    `runner` decides how each step executes: a plain call by default, a Prefect task
+    when called from the flow.
+    """
+    run = runner
     tables: dict[str, pd.DataFrame] = {}
     ledger = [LedgerEntry("Raw data (ingested)", len(raw), len(raw), 0, "Starting point")]
 
-    df, tables["data_types_conversion"] = convert_data_types(raw)
-    tables["summary_numeric_raw"], tables["summary_categorical_raw"] = summary_statistics(df)
-    tables["missing_values_raw"] = missing_values(df)
+    df, tables["data_types_conversion"] = run("1.3.1 Convert data types", convert_data_types, raw)
+    tables["summary_numeric_raw"], tables["summary_categorical_raw"] = run(
+        "1.3.2 Summary statistics", summary_statistics, df
+    )
+    tables["missing_values_raw"] = run("1.3.3 Check missing values", missing_values, df)
 
-    df, tables["block_size_raw"] = add_block_size(df)
-    df, entry = remove_duplicates(df)
+    df, tables["block_size_raw"] = run("1.3.4 Count booking blocks", add_block_size, df)
+    df, entry = run("1.3.5 Remove duplicates", remove_duplicates, df)
     ledger.append(entry)
-    df, entries = remove_invalid_rows(df, adr_cap=adr_cap)
+    df, entries = run("1.3.6 Remove invalid rows", remove_invalid_rows, df, adr_cap=adr_cap)
     ledger.extend(entries)
 
     tables["missing_values_before_imputation"] = missing_values(df)
-    df, tables["imputation"] = impute_missing(df)
+    df, tables["imputation"] = run("1.3.7 Impute missing values", impute_missing, df)
     tables["missing_values_after_imputation"] = missing_values(df)
 
-    df, tables["leakage_removed"] = remove_leakage(df)
-    df, tables["derived_features"] = derive_features(df)
+    df, tables["leakage_removed"] = run("1.3.8 Remove target leakage", remove_leakage, df)
+    df, tables["derived_features"] = run("1.3.9 Derive features", derive_features, df)
 
-    checks = validate_clean(df, adr_cap=adr_cap)
-    normalised, tables["normalisation"] = normalise(df)
+    checks = run("1.3.10 Quality checks", validate_clean, df, adr_cap=adr_cap)
+    normalised, tables["normalisation"] = run("1.3.11 Normalise", normalise, df)
 
     tables["data_types_final"] = pd.DataFrame(
         {"column": df.columns, "dtype": df.dtypes.astype(str).values}
