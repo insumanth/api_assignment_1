@@ -180,31 +180,19 @@ The permutation test confirms that `country` and `agent` are genuinely informati
 
 ## 1.4.9 Univariate and bivariate charts
 
-| Figure | Type | What it shows |
-|---|---|---|
-| `01_target_balance.png` | Univariate | 63,220 not cancelled (72.5%) vs 24,008 cancelled (27.5%): moderately imbalanced |
-| `02_numeric_distributions.png` | Univariate | Lead time, ADR, nights, guests, requests and previous cancellations are all right-skewed; median lead time 49 days, median ADR 98 |
-| `03_categorical_counts.png` | Univariate | City Hotel 61%, Online TA 59%, No Deposit 99%, Transient 82% of bookings |
-| `04_cancellation_by_category.png` | Bivariate | Cancellation rate by deposit type, market segment, customer type and hotel |
-| `05_cancellation_by_bins.png` | Bivariate | Cancellation rate by lead-time, price, stay-length and special-request bins |
-| `06_boxplots_by_outcome.png` | Bivariate | Cancelled bookings have a longer median lead time (80 vs 38 days) and a higher median price (110 vs 95) |
-| `07_monthly_cancellation.png` | Bivariate | Seasonality: Resort Hotel ranges from 14% (January) to 32% (August); City Hotel stays at 25–34% all year |
-| `08_lead_time_vs_adr.png` | Bivariate | Scatter of lead time vs price: cancellations concentrate at long lead times |
-| `09_pearson_heatmap.png` | Correlation | Numeric correlation matrix |
-| `10_cramers_v_heatmap.png` | Correlation | Categorical association matrix |
-| `11_feature_importance.png` | Importance | Three importance methods side by side |
+The remaining univariate and bivariate charts are below; each caption states the main finding. The correlation heatmaps (1.4.1, 1.4.4), the category and bin charts (1.4.3, 1.4.6) and the importance chart (1.4.8) appear with their analysis above.
 
-[[chart: 01_target_balance | Univariate: target balance]]
+[[chart: 01_target_balance | Univariate: target balance. 63,220 not cancelled (72.5%) vs 24,008 cancelled (27.5%), moderately imbalanced]]
 
-[[chart: 02_numeric_distributions | Univariate: distributions of key numeric features]]
+[[chart: 02_numeric_distributions | Univariate: key numeric features are all right-skewed (median lead time 49 days, median ADR 98)]]
 
-[[chart: 03_categorical_counts | Univariate: bookings per category]]
+[[chart: 03_categorical_counts | Univariate: bookings per category. City Hotel 61%, Online TA 59%, No Deposit 99%, Transient 82%]]
 
-[[chart: 06_boxplots_by_outcome | Bivariate: lead time and price by outcome]]
+[[chart: 06_boxplots_by_outcome | Bivariate: cancelled bookings have a longer median lead time (80 vs 38 days) and a higher median price (110 vs 95)]]
 
-[[chart: 07_monthly_cancellation | Bivariate: cancellation rate by arrival month and hotel]]
+[[chart: 07_monthly_cancellation | Bivariate: seasonality. Resort Hotel ranges from 14% (January) to 32% (August); City Hotel stays at 25–34% all year]]
 
-[[chart: 08_lead_time_vs_adr | Bivariate: lead time vs price, coloured by outcome]]
+[[chart: 08_lead_time_vs_adr | Bivariate: lead time vs price, coloured by outcome. Cancellations concentrate at long lead times]]
 
 ## Key insights
 

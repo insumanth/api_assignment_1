@@ -34,6 +34,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
+from docx.text.paragraph import Paragraph
 from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -72,6 +73,45 @@ MONO = "Menlo"  # monospace for code; ships with macOS, embedded when exported t
 BORDER_COLOR = "1F3A5F"
 TABLE_LINE = "C9CED6"
 ZEBRA_FILL = "EDF1F6"
+# v4: display size per image (max width cm, max height cm). The width used is the
+# largest that respects both limits for the image's aspect ratio; files are not changed.
+# Page body is ~25.7 cm tall: 2 per page -> ~11 cm high, 3 per page -> ~7.2 cm high.
+TWO_PER_PAGE, THREE_PER_PAGE = 11.0, 7.2
+DISPLAY_SIZE_PREFIX = {
+    "pc_": (16.5, TWO_PER_PAGE),  # Prefect Cloud
+    "term_": (16.5, TWO_PER_PAGE),  # terminal output
+    "pm_": (16.5, THREE_PER_PAGE),  # Postman
+    "vs_": (16.5, 13.5),  # VS Code: code evidence, shown large
+    "db_": (16.5, 10.0),  # dashboard
+}
+DISPLAY_SIZE = {
+    # most important evidence: shown larger
+    "pc_04_run_graph": (16.5, 12.5),  # every task of a run, the graph and logs
+    "pm_07_runner": (16.5, 9.0),  # all 49 Postman tests passing
+    "09_pearson_heatmap": (15.5, 14.0),  # dense labels need room
+    "04_cancellation_by_category": (16.5, 10.0),
+    "05_cancellation_by_bins": (16.5, 10.0),
+    "architecture": (16.5, 9.0),
+    "pipeline": (15.0, 13.5),
+    # supporting evidence: shown smaller
+    "pc_06_logs": (15.0, 9.0),
+    "pc_10_alert_email": (13.0, 5.0),
+    "term_02_api_checks": (15.0, 7.0),
+    "db_04_swagger": (14.0, 9.0),
+    "01_target_balance": (11.0, 6.0),
+    "02_numeric_distributions": (16.0, 9.0),
+    "03_categorical_counts": (16.0, 9.0),
+    "06_boxplots_by_outcome": (15.0, 7.0),
+    "07_monthly_cancellation": (15.0, 7.0),
+    "08_lead_time_vs_adr": (12.0, 8.5),
+    "10_cramers_v_heatmap": (12.0, 11.0),
+    "11_feature_importance": (16.5, 6.5),
+    "12_roc_curves": (10.0, 9.0),
+    "13_confusion_matrices": (15.0, 7.0),
+    "14_model_comparison": (13.0, 7.0),
+}
+CHART_DEFAULT = (15.0, 9.5)
+
 NO_PAGE_BREAK = {  # level-1 headings that continue on the same page
     "Contents",
     "Technology Stack",
@@ -87,9 +127,19 @@ NUMERIC = re.compile(r"^[−\-+]?[\d,.]+%?( s)?$|^\*\*[\d,.]+%?\*\*$")
 
 class ReportBuilder:
     def __init__(
-        self, group: dict, *, v2: bool = False, preview: bool = False, suffix: str = ""
+        self,
+        group: dict,
+        *,
+        v2: bool = False,
+        preview: bool = False,
+        suffix: str = "",
+        sized_images: bool = False,
     ) -> None:
         self.group = group
+        self.sized_images = sized_images  # v4: per-image display sizes
+        self.short_toc = sized_images  # v4: pre-filled contents, main sections only
+        self._toc_anchor = None  # paragraph the v4 contents list goes after
+        self._toc_entries: list[tuple[str, str]] = []  # (heading text, bookmark name)
         self.v2 = v2 or preview
         self.suffix = suffix or ("_v2" if v2 else "")
         self.preview = preview  # one-section extract: border and header on page 1 too
@@ -321,6 +371,15 @@ class ReportBuilder:
                 self._mono(run, heading_size - 2)
         if new_page:
             h.paragraph_format.page_break_before = True
+        if self.short_toc and level == 1 and text not in ("Member Contributions", "Contents"):
+            name = f"_Toc_s{len(self._toc_entries) + 1}"
+            start, end = OxmlElement("w:bookmarkStart"), OxmlElement("w:bookmarkEnd")
+            for el in (start, end):
+                el.set(qn("w:id"), str(900 + len(self._toc_entries)))
+            start.set(qn("w:name"), name)
+            h._p.insert(1 if h._p.pPr is not None else 0, start)
+            h._p.append(end)
+            self._toc_entries.append((h.text, name))
 
     def paragraph(self, text: str) -> None:
         self._inline(self.doc.add_paragraph(), text)
@@ -409,6 +468,17 @@ class ReportBuilder:
             img.save(out, "JPEG", quality=88, optimize=True)
         return out
 
+    @staticmethod
+    def _display_width(name: str, path: Path):
+        """Largest width within the image's (max width, max height) box, keeping its shape."""
+        max_w, max_h = DISPLAY_SIZE.get(name) or next(
+            (size for prefix, size in DISPLAY_SIZE_PREFIX.items() if name.startswith(prefix)),
+            CHART_DEFAULT,
+        )
+        with Image.open(path) as img:
+            aspect = img.width / img.height
+        return Cm(min(max_w, max_h * aspect, CONTENT_WIDTH.cm))
+
     def image(self, kind: str, name: str, caption: str) -> None:
         folder = {"chart": CHARTS, "diagram": DIAGRAMS, "screenshot": SCREENSHOTS}[kind]
         path = next(
@@ -427,9 +497,10 @@ class ReportBuilder:
             p = self.doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.keep_with_next = True
+            width = self._display_width(name, path) if self.sized_images else CONTENT_WIDTH
             if kind == "screenshot":
                 path = self._compact(path)
-            p.add_run().add_picture(str(path), width=CONTENT_WIDTH)
+            p.add_run().add_picture(str(path), width=width)
         cap = self.doc.add_paragraph()
         cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
         run = cap.add_run(f"Figure {self.figure_no}: {caption}")
@@ -534,8 +605,56 @@ class ReportBuilder:
         self.heading("Member Contributions", 1)
         self.contribution_table()
         self.heading("Contents", 1)
-        self._field(self.doc.add_paragraph(), 'TOC \\o "1-2" \\h \\z \\u')
+        if self.short_toc:  # filled in by _fill_toc once all headings are known
+            self._toc_anchor = self.doc.add_paragraph()
+        else:
+            self._field(self.doc.add_paragraph(), 'TOC \\o "1-2" \\h \\z \\u')
         self.doc.add_page_break()
+
+    def _fill_toc(self) -> None:
+        """Contents of the main sections, already filled in so every viewer shows it.
+
+        It is still a Word TOC field (level 1 only), so Word can refresh it to add page
+        numbers; viewers that do not run fields show the linked headings as they are.
+        """
+        anchor = self._toc_anchor
+        paragraphs = []
+        for i, (text, bookmark) in enumerate(self._toc_entries):
+            para = OxmlElement("w:p")
+            anchor._p.addprevious(para)
+            par = Paragraph(para, anchor._parent)
+            par.paragraph_format.space_after = Pt(2)
+            par.paragraph_format.space_before = Pt(0)
+            if i == 0:
+                self._field_part(par, "begin", 'TOC \\o "1-1" \\h \\z \\u')
+            link = OxmlElement("w:hyperlink")
+            link.set(qn("w:anchor"), bookmark)
+            run = par.add_run(text)
+            run.font.size = Pt(11)
+            run.font.color.rgb = NAVY
+            run.font.underline = False
+            link.append(run._r)
+            par._p.append(link)
+            paragraphs.append(par)
+        self._field_part(paragraphs[-1], "end")
+        anchor._p.getparent().remove(anchor._p)
+
+    @staticmethod
+    def _field_part(paragraph, part: str, instruction: str = "") -> None:
+        run = paragraph.add_run()._r
+        if part == "begin":
+            begin = OxmlElement("w:fldChar")
+            begin.set(qn("w:fldCharType"), "begin")
+            instr = OxmlElement("w:instrText")
+            instr.set(qn("xml:space"), "preserve")
+            instr.text = f" {instruction} "
+            sep = OxmlElement("w:fldChar")
+            sep.set(qn("w:fldCharType"), "separate")
+            run.extend([begin, instr, sep])
+        else:
+            end = OxmlElement("w:fldChar")
+            end.set(qn("w:fldCharType"), "end")
+            run.append(end)
 
     def contribution_table(self) -> None:
         rows = [["Member", "BITS ID", "Contribution", "Share"]]
@@ -550,6 +669,8 @@ class ReportBuilder:
         for name in SECTION_ORDER:
             path = SECTIONS / name
             self.markdown(path.read_text(encoding="utf-8"))
+        if self.short_toc:
+            self._fill_toc()
         BUILD.mkdir(parents=True, exist_ok=True)
         stem = self.group.get("file_name") or f"Group{self.group['group_id']}"
         out = BUILD / f"{stem}{self.suffix}.docx"
@@ -577,7 +698,9 @@ def main() -> None:
             f"Wrote {ReportBuilder(group, preview=True).build_preview(section).relative_to(ROOT)}"
         )
         return
-    if "--v3" in sys.argv:  # v2 look + review fixes (TOC, list numbering, no internal notes)
+    if "--v4" in sys.argv:  # v3 + images sized by type and importance
+        builder = ReportBuilder(group, v2=True, suffix="_v4", sized_images=True)
+    elif "--v3" in sys.argv:  # v2 look + review fixes (TOC, list numbering, no internal notes)
         builder = ReportBuilder(group, v2=True, suffix="_v3")
     else:
         builder = ReportBuilder(group, v2="--v2" in sys.argv)

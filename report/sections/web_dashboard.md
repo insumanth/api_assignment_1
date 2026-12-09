@@ -65,24 +65,13 @@ Fields left out take sensible defaults (no children, no special requests, agent 
 
 ## Dashboard
 
-| Panel | What it shows | Endpoint |
-|---|---|---|
-| Header buttons | Run pipeline now · API documentation · Open in Prefect Cloud | `POST /api/pipeline/trigger`, `/docs`, status link |
-| Tiles | Latest run state · cron and next-run countdown · runs completed/failed/crashed and success rate · clean records and cancellation rate · selected model's ROC-AUC and F1 | status, dataset, model |
-| Scheduled run history | Latest 10 runs with state badge, start, duration, trigger; refreshes every 15 s | history |
-| Stages of the latest completed run | All 27 task runs (1.2, both sub-flows, 1.3.x, 1.4.x, model, report) with state and duration | stages |
-| 1.3 Data cleaning | Row ledger (119,390 → 87,228) and the five quality checks | dataset |
-| 1.4 Top drivers | Top 10 features by three importance methods | eda |
-| 1.4 EDA charts | 14 charts in tabs (univariate, bivariate, heatmaps, importance, ROC, confusion, comparison) | eda + `/charts/*.png` |
-| Model comparison | Logistic Regression vs Random Forest, selected model marked | model |
-| Cancellation risk estimator | Form → probability bar, risk band, prediction | predict |
-| API endpoint directory | Every endpoint with method, description and a link for GET endpoints | application |
+The page has buttons to run the pipeline now, open the API documentation and open Prefect Cloud. Each panel reads one FastAPI endpoint, and the run panels refresh every 15 seconds.
 
-[[screenshot: db_01_overview | Dashboard: tiles, scheduled run history and stage status from Prefect Cloud (the one crashed run was interrupted while stopping the schedule during testing; see Limitations)]]
+[[screenshot: db_01_overview | Dashboard: latest run state, next-run countdown, success rate and model scores; the last 10 scheduled runs and the 27 task runs of the latest run, from Prefect Cloud (the crashed run was interrupted while stopping the schedule; see Limitations)]]
 
-[[screenshot: db_02_cleaning_eda | Dashboard: row ledger, quality checks, top drivers and EDA chart tabs]]
+[[screenshot: db_02_cleaning_eda | Dashboard: 1.3 row ledger (119,390 → 87,228) and quality checks, 1.4 top 10 drivers by three methods, and all 14 charts in tabs]]
 
-[[screenshot: db_03_predict | Dashboard: model comparison and cancellation-risk estimator]]
+[[screenshot: db_03_predict | Dashboard: model comparison with the selected model marked, the cancellation-risk estimator (form → probability, risk band) and the API endpoint directory]]
 
 [[screenshot: db_04_swagger | Swagger/OpenAPI documentation of the FastAPI service]]
 

@@ -105,13 +105,7 @@ Flow run 'pipeline-…'      - Pipeline finished in …s: 119,390 -> 87,228 rows
 
 Every run publishes **24 artifacts** to Prefect Cloud: 23 tables and 1 markdown run report. Each key keeps its history, so results can be compared across runs.
 
-| Stage | Artifact keys |
-|---|---|
-| 1.2 | `ingestion-metadata`, `ingestion-validation` |
-| 1.3 | `pre-data-types`, `pre-summary-numeric`, `pre-summary-categorical`, `pre-missing-values`, `pre-imputation`, `pre-leakage-removed`, `pre-block-size`, `pre-normalisation`, `pre-row-ledger`, `pre-quality-checks` |
-| 1.4 | `eda-correlation-with-target`, `eda-strongest-pairs`, `eda-point-biserial`, `eda-categorical-vs-target`, `eda-cramers-v-matrix`, `eda-correlation-ratio`, `eda-binning`, `eda-encoding`, `eda-feature-importance` |
-| Model | `model-comparison`, `model-thresholds` |
-| Run report | `hotel-pipeline-run-report`: stage durations, row ledger, quality checks, top 5 drivers, model metrics |
+1.2 publishes 2 tables (metadata, validation), 1.3 publishes 10 (data types, summary statistics, missing values, imputation, leakage, block size, normalisation, row ledger, quality checks), 1.4 publishes 9 (correlations, point-biserial, Cramér's V, correlation ratio, binning, encoding, feature importance) and the model step 2 (comparison, thresholds). The run report summarises stage durations, the row ledger, quality checks, the top 5 drivers and the model metrics.
 
 [[screenshot: pc_07_artifacts | Prefect Cloud: artifacts published by the pipeline]]
 
