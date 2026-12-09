@@ -4,7 +4,10 @@ Code: `src/hotel_dataops/pipeline/preprocess.py`. Each step below is a separate 
 
 **Order of steps:** data types → summary statistics → missing-value check → count booking blocks → remove duplicates → remove invalid rows → impute missing values → remove target leakage → derive features → quality checks → normalisation.
 
+[[screenshot: vs_03_preprocess | VS Code: run_preprocessing calls every 1.3 step in order (1.3.1 to 1.3.11)]]
+
 ## Row ledger (records before and after each step)
+
 
 | Step | Rows before | Rows after | Removed | Rule |
 |---|---:|---:|---:|---|
@@ -17,7 +20,7 @@ Code: `src/hotel_dataops/pipeline/preprocess.py`. Each step below is a separate 
 
 **Assumption on duplicates.** The dataset has no booking ID, so two identical rows could be two real bookings (for example, rooms in one group booking) or one booking recorded twice. We treat them as repeated records and remove them, so that repeated records do not overweight some patterns.
 
-**Effect on the target.** The removed duplicates are mostly cancellations (63.1% cancelled, and 13,549 of them are non-refundable bookings). Removing them lowers the cancellation rate from **37.0% to 27.5%**, and cuts the non-refundable bookings from 14,587 to 1,038. All later analysis uses the de-duplicated data, and the report states results on that basis: **37.0% of all records** and **27.5% of unique bookings** were cancelled.
+**Effect on the target.** The removed duplicates are mostly cancellations (63.1% cancelled, and 13,549 of them are non-refundable bookings). Removing them lowers the cancellation rate from **37.0% to 27.5%**, and cuts the non-refundable bookings from 14,587 to 1,038 (1,037 after the invalid-row step). All later analysis uses the de-duplicated data, and the report states results on that basis: **37.0% of all records** and **27.5% of unique bookings** were cancelled.
 
 ### Keeping the group-booking signal: `block_size`
 
@@ -35,7 +38,7 @@ Bookings in large blocks are twice as likely to cancel as single bookings. `bloc
 
 ## Data types
 
-The raw file has 16 integer, 4 decimal and 12 text columns. Twelve columns are converted:
+The raw file has 16 integer, 4 decimal and 12 text columns. Twelve columns change type in this step, and two more (`children`, `agent`) become whole numbers after imputation:
 
 | Column(s) | Raw type | New type | Why |
 |---|---|---|---|
@@ -149,7 +152,7 @@ Numeric columns have very different ranges (for example `lead_time` 0–737 days
 | `required_car_parking_spaces` | 0 | 8 | 0.08 | 0 | 1 | 0.011 |
 | `total_of_special_requests` | 0 | 5 | 0.70 | 0 | 1 | 0.140 |
 
-Min-Max scaling is sensitive to extreme values: a few very large values (for example 55 adults) squeeze most bookings close to 0. For the model (Phase 4), scaling is fitted on the training data only, so that no information from the test data leaks in.
+Min-Max scaling is sensitive to extreme values: a few very large values (for example 55 adults) squeeze most bookings close to 0. For the model (see Machine Learning Model), scaling is fitted on the training data only, so that no information from the test data leaks in.
 
 ## Run evidence
 

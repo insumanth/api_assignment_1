@@ -1,4 +1,4 @@
-# REST API Layer and Web Dashboard
+# 3.4 Application REST API and Web Dashboard (extension)
 
 Besides Prefect Cloud's built-in API (section 3), the application has its own small REST API and a browser dashboard. Together they form the **presentation layer** and the **application API layer** of the architecture. The live pipeline information still comes from Prefect Cloud's built-in REST API: the service calls it through the same `PrefectCloudAPI` client used in 3.1–3.3.
 
@@ -70,7 +70,7 @@ Fields left out take sensible defaults (no children, no special requests, agent 
 | Header buttons | Run pipeline now · API documentation · Open in Prefect Cloud | `POST /api/pipeline/trigger`, `/docs`, status link |
 | Tiles | Latest run state · cron and next-run countdown · runs completed/failed/crashed and success rate · clean records and cancellation rate · selected model's ROC-AUC and F1 | status, dataset, model |
 | Scheduled run history | Latest 10 runs with state badge, start, duration, trigger; refreshes every 15 s | history |
-| Stages of the latest completed run | All 27 steps (1.2, 1.3.x, 1.4.x, model, report) with state and duration | stages |
+| Stages of the latest completed run | All 27 task runs (1.2, both sub-flows, 1.3.x, 1.4.x, model, report) with state and duration | stages |
 | 1.3 Data cleaning | Row ledger (119,390 → 87,228) and the five quality checks | dataset |
 | 1.4 Top drivers | Top 10 features by three importance methods | eda |
 | 1.4 EDA charts | 14 charts in tabs (univariate, bivariate, heatmaps, importance, ROC, confusion, comparison) | eda + `/charts/*.png` |
@@ -78,7 +78,7 @@ Fields left out take sensible defaults (no children, no special requests, agent 
 | Cancellation risk estimator | Form → probability bar, risk band, prediction | predict |
 | API endpoint directory | Every endpoint with method, description and a link for GET endpoints | application |
 
-[[screenshot: db_01_overview | Dashboard: tiles, scheduled run history and stage status from Prefect Cloud]]
+[[screenshot: db_01_overview | Dashboard: tiles, scheduled run history and stage status from Prefect Cloud (the one crashed run was interrupted while stopping the schedule during testing; see Limitations)]]
 
 [[screenshot: db_02_cleaning_eda | Dashboard: row ledger, quality checks, top drivers and EDA chart tabs]]
 

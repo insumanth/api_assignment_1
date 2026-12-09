@@ -2,14 +2,18 @@
 
 ## Logical layers
 
+The application follows Prefect's hybrid model. **Prefect Cloud** is the cloud part: it holds the deployment and its 2-minute schedule, decides when each run is due, records every run state, log line and result, sends alerts, and serves the dashboard and the REST API used in section 3. The pipeline code itself runs on a group member's laptop, which picks up due runs from Prefect Cloud. This keeps the data processing free of cloud compute costs while orchestration, monitoring and API access stay in the cloud; the same flow could run on a cloud work pool without code changes.
+
 | Layer | Components | Responsibility |
 |---|---|---|
 | Presentation | Web dashboard (HTML, CSS, JavaScript); Prefect Cloud UI | Show pipeline status, run history, stage status, cleaning results, EDA charts, model results; risk estimator form |
 | API | Prefect Cloud built-in REST API; FastAPI + Pydantic service (Swagger at `/docs`) | Expose application details (flow, deployment, schedule, runs, task runs, logs, artifacts), results and predictions as JSON |
-| Orchestration | Prefect 3 flow + 2 sub-flows + 27 tasks; deployment on cron `*/2 * * * *`, served from this machine | Run the pipeline every 2 minutes, one run at a time; retries, state tracking |
+| Orchestration | Prefect 3 flow + 2 sub-flows + 25 tasks; deployment on cron `*/2 * * * *`, served from this machine | Run the pipeline every 2 minutes, one run at a time; retries, state tracking |
 | Data / ML pipeline | `ingest`, `preprocess`, `eda`, `charts`, `model` modules (pandas, SciPy, scikit-learn, Matplotlib) | Turn the raw CSV into validated, clean, analysed data and a trained model |
 | Artifacts | CSV / pickle (data), CSV / JSON (tables), PNG (charts), joblib (model); Prefect table and markdown artifacts | Store every output of every run, locally and in Prefect Cloud |
 | Observability | Prefect Cloud run states, run logs, automations; local rotating `logs/pipeline.log` | Log all activity, show it on the cloud dashboard, alert on failure |
+
+**Terms used below.** A *flow* is a Prefect workflow, and a *sub-flow* is a flow started by another flow (here 1.3 and 1.4). A *task* is one step of a flow. A *deployment* is a flow registered in Prefect Cloud with a schedule; *serve* runs a deployment from a local process that asks Prefect Cloud for runs that are due. An *artifact* is a table or markdown result that a run publishes to Prefect Cloud.
 
 ## End-to-end data flow
 
@@ -25,9 +29,9 @@
 
 ## Pipeline flow diagram
 
-[[diagram: architecture | Figure: architecture and data flow of the application]]
+[[diagram: architecture | Architecture and data flow of the application]]
 
-[[diagram: pipeline | Figure: the Prefect flow: one task per step, with 1.3 and 1.4 as sub-flows]]
+[[diagram: pipeline | The Prefect flow: one task per step, with 1.3 and 1.4 as sub-flows]]
 
 # Technology Stack
 
@@ -47,7 +51,6 @@
 | HTML, CSS, JavaScript | Web dashboard |
 | Postman | API client for testing the REST API (collection + environment) |
 | pytest, Ruff | 68 automated tests; linting and formatting |
-| python-docx | Generating this report from the repository |
 | Git, GitHub | Version control and code access |
 
 # Project Structure
@@ -76,7 +79,7 @@ api_assignment_1/
 │       └── static/               dashboard: index.html, style.css, app.js
 ├── postman/                      Postman collection, environment and generator
 ├── tests/                        68 pytest tests
-├── report/                       report sections and generator
+├── report/                       report text and figures
 ├── data/raw, data/processed      dataset copies (git-ignored, recreated by the pipeline)
 ├── outputs/                      tables, charts, model, API evidence (git-ignored)
 ├── logs/pipeline.log             local log file (git-ignored)

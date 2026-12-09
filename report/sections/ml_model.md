@@ -1,4 +1,4 @@
-# Machine Learning Model: Predicting Cancellations
+# Machine Learning Model (extension of 1.4): Predicting Cancellations
 
 Code: `src/hotel_dataops/pipeline/model.py`. The model turns the EDA findings into a score for each booking: the probability that it will be cancelled.
 
@@ -13,7 +13,7 @@ The model uses the 87,228 clean bookings from 1.3 and the following inputs. Ever
 | One-hot (7) | `hotel`, `meal`, `market_segment`, `distribution_channel`, `reserved_room_type`, `deposit_type`, `customer_type` | One column per category; unseen categories are ignored |
 | Frequency (2) | `country`, `agent` | Share of training bookings with that value (unseen → 0) |
 
-All preparation steps sit inside a scikit-learn `Pipeline` together with the model, and are **fitted on the training split only**. Scaling statistics and category frequencies therefore never use test bookings, so the test score is honest. The same pipeline is saved, so the API can send it raw booking fields.
+All preparation steps sit inside a scikit-learn `Pipeline` together with the model, and are **fitted on the training split only**. Scaling statistics and category frequencies therefore never use test bookings, so the test score is not inflated by information from the test data. The same pipeline is saved, so the API can send it raw booking fields.
 
 ## Train/test split
 
@@ -83,7 +83,7 @@ A booking is flagged when its predicted probability is at or above a threshold. 
 | Model file | `outputs/models/cancellation_model.joblib`: the whole pipeline, including preparation (about 30 MB, git-ignored) |
 | Metrics file | `outputs/models/metrics.json`: selected model, criterion, split, features, both models' metrics, threshold table, timestamp |
 | Prediction | `predict(model, [booking, ...])` takes raw booking fields and returns cancellation probabilities. Missing numeric fields default to 0, and `block_size` defaults to 1 |
-| Runtime | Splitting, training both models and scoring take about 2 seconds, so the model is retrained in every scheduled run (decision D15) |
+| Runtime | Splitting, training both models and scoring take about 2 seconds, so the model is retrained in every scheduled run |
 
 ## Interpretation
 

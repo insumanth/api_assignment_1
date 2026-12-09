@@ -4,7 +4,7 @@ Code: `src/hotel_dataops/pipeline/eda.py` (analysis) and `src/hotel_dataops/pipe
 
 Chart colours are fixed throughout: **blue = not cancelled**, **orange = cancelled**. The pair was checked for colour-blind separation with a palette validator. Rate charts show a dashed line at the overall rate (27.5%) for comparison.
 
-## 1. Correlation coefficients (numeric features)
+## 1.4.1 Correlation coefficients (numeric features)
 
 Pearson (linear) and Spearman (rank) correlations were calculated for 19 numeric features and the target.
 
@@ -25,7 +25,7 @@ Pearson (linear) and Spearman (rank) correlations were calculated for 19 numeric
 | `block_size` | 0.075 | 0.076 | Part of a block → cancels more |
 | `previous_cancellations` | 0.052 | 0.127 | Spearman higher: the effect is about having *any* previous cancellation |
 
-No single numeric feature has a strong linear relationship with cancellation (all |r| < 0.2). Cancellation depends on several features together, which is why the model in Phase 4 combines them.
+No single numeric feature has a strong linear relationship with cancellation (all |r| < 0.2). Cancellation depends on several features together, which is why the model (next section) combines them.
 
 **Strongest relationships between features** (redundancy to keep in mind for the model)
 
@@ -38,9 +38,9 @@ No single numeric feature has a strong linear relationship with cancellation (al
 | `is_repeated_guest` | `previous_bookings_not_canceled` | 0.44 | Returning guests have a booking history |
 | `total_guests` | `adr` | 0.40 | More guests → larger, more expensive rooms |
 
-## 2. Numeric features vs the target (point-biserial correlation)
+## 1.4.2 Numeric features vs the target (point-biserial correlation)
 
-The point-biserial correlation is the correlation between a numeric feature and a 0/1 target. It equals Pearson r here, and it comes with a significance test.
+The point-biserial correlation is the correlation between a numeric feature and a 0/1 target. With a 0/1 target it is the same as Pearson r (small differences in the tables are rounding), and it comes with a significance test.
 
 | Feature | r | p-value |
 |---|---:|---|
@@ -54,7 +54,7 @@ The point-biserial correlation is the correlation between a numeric feature and 
 
 Seventeen of the 19 features are significantly related to cancellation (p < 0.001). Time on the waiting list and the week of arrival are not.
 
-## 3. Categorical features vs the target (Cramér's V and chi-square)
+## 1.4.3 Categorical features vs the target (Cramér's V and chi-square)
 
 Cramér's V measures the association between two categorical variables, from 0 (none) to 1 (perfect). The bias-corrected version is used, so that `country`'s 178 categories do not inflate it.
 
@@ -72,13 +72,13 @@ Cramér's V measures the association between two categorical variables, from 0 (
 
 [[chart: 04_cancellation_by_category | Bivariate: cancellation rate by deposit type, market segment, customer type and hotel]]
 
-- **Deposit type:** non-refundable bookings cancel **95%** of the time (1,037 bookings) vs 27% with no deposit. This well-known quirk of the dataset suggests that non-refundable bookings, often made through agents for groups, are released in bulk. It is not a sign that guests who pay up front cancel more.
+- **Deposit type:** non-refundable bookings cancel **95%** of the time (1,037 bookings after cleaning) vs 27% with no deposit. Most non-refundable bookings belong to large blocks of identical bookings (correlation ratio 0.37 between `block_size` and deposit type, 1.4.5), which suggests group allotments released in bulk rather than individual guests who prepaid and then cancelled.
 - **Market segment:** online travel agents (Online TA, 59% of bookings) cancel 35%, while corporate and direct bookings cancel 12–15%. "Undefined" (100%) covers only 2 bookings.
 - **Customer type:** transient (individual) bookings cancel 30%, group bookings 10%.
 - **Hotel:** City Hotel 30%, Resort Hotel 23%.
 - **Country:** Portugal (31% of bookings) cancels 35.8% vs 23.8% for all other countries. Guests from the UK, France and Germany cancel about 19–20%.
 
-## 4. Categorical vs categorical (Cramér's V matrix)
+## 1.4.4 Categorical vs categorical (Cramér's V matrix)
 
 [[chart: 10_cramers_v_heatmap | Cramér's V between categorical features]]
 
@@ -92,7 +92,7 @@ Cramér's V measures the association between two categorical variables, from 0 (
 
 Every other pair is weak (V < 0.22).
 
-## 5. Numeric vs categorical (correlation ratio η)
+## 1.4.5 Numeric vs categorical (correlation ratio η)
 
 The correlation ratio η (0 to 1) measures how much of a numeric feature's variation is explained by a category.
 
@@ -105,7 +105,7 @@ The correlation ratio η (0 to 1) measures how much of a numeric feature's varia
 | `block_size` | `deposit_type` | 0.37 | Large blocks tend to be non-refundable |
 | `lead_time` | `market_segment` | 0.32 | Groups and tour operators book far ahead |
 
-## 6. Binning
+## 1.4.6 Binning
 
 Four features were binned to show how the cancellation rate changes across their range. Lead time, stay length and special requests use fixed, meaningful edges. ADR uses quintiles (five equal-sized price bands).
 
@@ -139,7 +139,7 @@ Four features were binned to show how the cancellation rate changes across their
 - Cancellation rises steadily with price, from 17% in the cheapest band to 35% in the most expensive.
 - Guests who make special requests are more committed: each extra request lowers the rate.
 
-## 7. Encoding
+## 1.4.7 Encoding
 
 All features are turned into numbers for feature importance and the model. The method depends on the type of feature:
 
@@ -151,9 +151,9 @@ All features are turned into numbers for feature importance and the model. The m
 | Frequency | `country` (178 values), `agent` (ID) | 2 | Too many categories for one-hot; each value is replaced by its share of bookings |
 | One-hot | `meal`, `market_segment`, `distribution_channel`, `reserved_room_type`, `deposit_type`, `customer_type` | 35 | No natural order and few categories |
 
-**Result:** 87,228 bookings × **60 numeric features**. The separate date parts (year, week, day of month) and the arrival date are left out of the features; the month is kept.
+**Result:** 87,228 bookings × **60 numeric features**: the 45 encoded columns above plus 15 numeric columns used as they are (e.g. `lead_time`, `adr`, `total_nights`, `block_size`). The separate date parts (year, week, day of month) and the arrival date are left out of the features; the month is kept.
 
-## 8. Feature importance
+## 1.4.8 Feature importance
 
 Feature importance was measured three ways, because each method has a known weakness:
 
@@ -176,9 +176,9 @@ Feature importance was measured three ways, because each method has a known weak
 | `customer_type=Transient` | 0.024 | 0.017 | 0.009 | 9.7 |
 | `previous_cancellations` | 0.017 | 0.006 | 0.009 | 12.7 |
 
-The permutation test confirms that `country` and `agent` really matter, and are not just favoured by the Random Forest because they take many values. All three methods agree on the same group of drivers: **who sold the booking** (agent, online travel agent segment), **where the guest is from**, **how far ahead it was booked**, **the price**, and **signs of commitment** (parking, special requests).
+The permutation test confirms that `country` and `agent` are genuinely informative, and are not just favoured by the Random Forest because they take many values. All three methods agree on the same group of drivers: **who sold the booking** (agent, online travel agent segment), **where the guest is from**, **how far ahead it was booked**, **the price**, and **signs of commitment** (parking, special requests).
 
-## 9. Univariate and bivariate charts
+## 1.4.9 Univariate and bivariate charts
 
 | Figure | Type | What it shows |
 |---|---|---|

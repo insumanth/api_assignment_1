@@ -26,7 +26,7 @@ FastAPI service + web dashboard (http://127.0.0.1:8000, Swagger at /docs)
 | Cancellation rate | 37.0% of all records, 27.5% of unique bookings |
 | Main drivers | Booking agent, guest country, lead time, parking request, special requests, price |
 | Model | Random Forest: **ROC-AUC 0.905**, F1 0.719 (baseline Logistic Regression: 0.840 / 0.635) |
-| Pipeline | 27 tasks per run (parent flow + two sub-flows), about 30 s, every 2 minutes |
+| Pipeline | 25 tasks per run (parent flow + two sub-flows), about 30 s, every 2 minutes |
 | API tests | 14/14 checks pass against Prefect Cloud (200, 201, 401, 404, 422) |
 
 ## Setup

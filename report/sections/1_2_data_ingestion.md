@@ -16,7 +16,7 @@
 
 The two hotel files described in the paper (31 variables each) are combined in this file, with an extra `hotel` column, giving 32 columns.
 
-**Why this dataset is suitable.** It holds real bookings rather than synthetic data, has almost 120,000 records (far more than a meaningful classification experiment needs), and contains the data-quality problems the pre-processing step must handle: missing values in four columns, about 32,000 duplicate rows, invalid and extreme prices, bookings with no guests, and two columns that leak the outcome.
+**Why this dataset is suitable.** It holds real bookings rather than synthetic data, has almost 120,000 records (ample for training and testing a classification model), and contains the data-quality problems the pre-processing step must handle: missing values in four columns, about 32,000 duplicate rows, invalid and extreme prices, bookings with no guests, and two columns that leak the outcome.
 
 ### Column groups
 

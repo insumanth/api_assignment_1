@@ -9,7 +9,7 @@
 | Business problem | Which bookings will be cancelled, and why? (target `is_canceled`) |
 | Data source | Hotel Booking Demand (Antonio, de Almeida & Nunes, 2019), Kaggle `jessemostipak/hotel-booking-demand`: 119,390 bookings × 32 columns |
 | Pipeline | Ingestion → pre-processing (1.3) → EDA (1.4) → model training → run report |
-| Orchestration and automation | Prefect 3 flow with two sub-flows and 27 tasks, deployed on cron `*/2 * * * *` (every 2 minutes) |
+| Orchestration and automation | Prefect 3 flow with two sub-flows and 25 tasks, deployed on cron `*/2 * * * *` (every 2 minutes) |
 | Cloud dashboard and observability | Prefect Cloud: run states, logs, 24 artifacts per run, failure-alert automation |
 | Built-in APIs (3.x) | Prefect Cloud REST API: flows, deployments, schedules, flow runs, task runs, logs, artifacts |
 | API testing | Postman collection (15 requests with tests) + Python test client: 14/14 checks pass (200, 201, 401, 404, 422) |
@@ -23,9 +23,9 @@ Hotels lose revenue when bookings are cancelled late, and they overbook to compe
 
 1. **Ingests** the dataset from a public repository, with up to 3 download attempts and a cached fallback, and validates its schema and size.
 2. **Pre-processes** it (1.3): converts data types, produces summary statistics, checks missing values and imputes numeric columns, removes 31,994 duplicates and 168 invalid rows, removes four columns that would leak the outcome, derives features and normalises numeric columns. The result is 87,228 clean bookings; a quality gate fails the run if anything is wrong.
-3. **Explores** the data (1.4): Pearson and Spearman correlations, point-biserial correlation, Cramér's V, correlation ratio, binning, four encoding methods, feature importance by three methods, and 11 univariate and bivariate charts.
+3. **Explores** the data (1.4): Pearson and Spearman correlations, point-biserial correlation, Cramér's V, correlation ratio, binning, four encoding methods, feature importance by three methods, and 11 EDA charts (univariate, bivariate, correlation heatmaps and feature importance).
 4. **Trains** a Logistic Regression baseline and a Random Forest, scores both on held-out bookings and saves the better one.
-5. **Publishes** everything to Prefect Cloud: the state and duration of all 27 steps, every log line, 23 result tables and a markdown run report.
+5. **Publishes** everything to Prefect Cloud: the state and duration of all 25 steps (27 task runs including the two sub-flows), every log line, 23 result tables and a markdown run report.
 
 **What we found.** Lead time is the clearest single driver: bookings made within a week cancel 8% of the time, those made more than six months ahead about 40%. How a booking is sold matters most: online travel-agent bookings cancel 35%, direct and corporate bookings 12–15%. Commitment signals (a parking request, special requests, being a returning guest) mark bookings that will be kept, and domestic (Portuguese) bookings cancel more than foreign ones. The selected Random Forest ranks risky bookings well (ROC-AUC 0.905) and catches 80% of cancellations at the default threshold.
 

@@ -1,6 +1,9 @@
 """Build the assignment report (<groupid>.docx) from the Markdown sections.
 
-    uv run python report/build_report.py
+    uv run python report/build_report.py         # report/build/<group>.docx (original look)
+    uv run python report/build_report.py --v2    # report/build/<group>_v2.docx (page border,
+                                                 # running header, sections on new pages,
+                                                 # lighter tables)
 
 Inputs
   report/group.json          group id, members, contributions, links (git-ignored;
@@ -31,6 +34,7 @@ from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
 from docx.shared import Cm, Pt, RGBColor
+from PIL import Image
 
 ROOT = Path(__file__).resolve().parents[1]
 REPORT = ROOT / "report"
@@ -52,7 +56,6 @@ SECTION_ORDER = [
     "3_api_access.md",
     "web_dashboard.md",
     "9_insights.md",
-    "contributions",  # generated from group.json
     "appendix.md",
 ]
 
@@ -63,6 +66,19 @@ HEADER_FILL = "1F3A5F"
 CODE_FILL = "F3F4F6"
 NOTE_FILL = "EAF3FD"
 CONTENT_WIDTH = Cm(16.5)
+MONO = "Menlo"  # monospace for code; ships with macOS, embedded when exported to PDF
+
+# v2 look: page border, running header, main sections on a new page, lighter tables
+BORDER_COLOR = "1F3A5F"
+TABLE_LINE = "C9CED6"
+ZEBRA_FILL = "EDF1F6"
+NO_PAGE_BREAK = {  # level-1 headings that continue on the same page
+    "Contents",
+    "Technology Stack",
+    "Project Structure",
+    "Limitations and Assumptions",
+    "Appendix B: Code and Video Access",
+}
 
 INLINE = re.compile(r"(\*\*[^*]+\*\*|`[^`]+`|\*[^*\s][^*]*\*|\[[^\]]+\]\([^)]+\)|<https?://[^>]+>)")
 MARKER = re.compile(r"^\[\[(chart|diagram|screenshot):\s*([\w-]+)\s*\|\s*(.+?)\]\]$")
@@ -70,11 +86,17 @@ NUMERIC = re.compile(r"^[−\-+]?[\d,.]+%?( s)?$|^\*\*[\d,.]+%?\*\*$")
 
 
 class ReportBuilder:
-    def __init__(self, group: dict) -> None:
+    def __init__(
+        self, group: dict, *, v2: bool = False, preview: bool = False, suffix: str = ""
+    ) -> None:
         self.group = group
+        self.v2 = v2 or preview
+        self.suffix = suffix or ("_v2" if v2 else "")
+        self.preview = preview  # one-section extract: border and header on page 1 too
         self.doc = Document()
         self.figure_no = 0
         self.missing: list[str] = []
+        self._num_id: int | None = None  # current numbered-list sequence
         self._setup()
 
     # --- document setup ----------------------------------------------------------------
@@ -109,10 +131,119 @@ class ReportBuilder:
         run.font.size, run.font.color.rgb = Pt(8.5), GREY
         self._field(footer, "PAGE", size=8.5)
 
+        if self.v2:
+            self._v2_page(section)
+
         settings = self.doc.settings.element
         update = OxmlElement("w:updateFields")
         update.set(qn("w:val"), "true")  # Word offers to refresh the table of contents
         settings.append(update)
+
+    def _v2_page(self, section) -> None:
+        """Thin navy page border and a running header with a rule under it. Both are left
+        off the cover page (different first page)."""
+        borders = OxmlElement("w:pgBorders")
+        borders.set(qn("w:offsetFrom"), "page")
+        if not self.preview:
+            borders.set(qn("w:display"), "notFirstPage")
+        for side in ("top", "left", "bottom", "right"):
+            el = OxmlElement(f"w:{side}")
+            el.set(qn("w:val"), "single")
+            el.set(qn("w:sz"), "6")  # eighths of a point: 0.75 pt
+            el.set(qn("w:space"), "24")
+            el.set(qn("w:color"), BORDER_COLOR)
+            borders.append(el)
+        sect_pr = section._sectPr
+        sect_pr.find(qn("w:pgMar")).addnext(borders)
+
+        section.different_first_page_header_footer = not self.preview
+        section.header_distance = Cm(1.2)
+        header = section.header.paragraphs[0]
+        header.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        run = header.add_run(
+            "Hotel Booking Cancellation · Cloud DataOps Pipeline with API Access"
+            f"   |   Group {self.group['group_id']}"
+        )
+        run.font.size, run.font.color.rgb = Pt(8.5), GREY
+        p_bdr = OxmlElement("w:pBdr")
+        bottom = OxmlElement("w:bottom")
+        for key, value in [("val", "single"), ("sz", "4"), ("space", "4"), ("color", BORDER_COLOR)]:
+            bottom.set(qn(f"w:{key}"), value)
+        p_bdr.append(bottom)
+        header._p.get_or_add_pPr().append(p_bdr)
+
+    def _after_page_break(self) -> bool:
+        """True when the last block in the document is an explicit page break."""
+        blocks = [el for el in self.doc.element.body if el.tag != qn("w:sectPr")]
+        if not blocks:
+            return True
+        return any(br.get(qn("w:type")) == "page" for br in blocks[-1].iter(qn("w:br")))
+
+    @staticmethod
+    def _fit_columns(table, rows: list[list[str]]) -> None:
+        """Share the page width between columns by content: long text gets room, number
+        columns stay narrow, and no column is narrower than its longest single word."""
+
+        def visible(text: str) -> str:
+            return re.sub(r"[*`]|\[([^\]]+)\]\([^)]+\)", r"\1", text)
+
+        weights = []
+        for col in range(len(rows[0])):
+            cells = [visible(r[col]) for r in rows if col < len(r)]
+            longest_text = max(len(c) for c in cells[1:]) if len(cells) > 1 else 0
+            longest_word = max((len(w) for c in cells for w in c.split()), default=0)
+            header = len(cells[0]) * 0.6  # headers may wrap onto two lines
+            weights.append(max(min(max(longest_text, header), 42), longest_word, 4))
+        total = sum(weights)
+        min_width = Cm(1.4)
+        widths = [max(int(CONTENT_WIDTH * w / total), min_width) for w in weights]
+        scale = CONTENT_WIDTH / sum(widths)
+        widths = [int(w * scale) for w in widths]
+        table.autofit = False
+        for col, width in zip(table.columns, widths, strict=True):
+            col.width = width
+            for cell in col.cells:
+                cell.width = width
+
+    def _v2_table(self, table) -> None:
+        """Light grid lines, roomier cells, zebra rows, header row repeated on page breaks."""
+        tbl_pr = table._tbl.tblPr
+        borders = OxmlElement("w:tblBorders")
+        for side in ("top", "left", "bottom", "right", "insideH", "insideV"):
+            el = OxmlElement(f"w:{side}")
+            for key, value in [
+                ("val", "single"),
+                ("sz", "4"),
+                ("space", "0"),
+                ("color", TABLE_LINE),
+            ]:
+                el.set(qn(f"w:{key}"), value)
+            borders.append(el)
+        tbl_pr.append(borders)
+        margins = OxmlElement("w:tblCellMar")
+        for side, width in [("top", 50), ("bottom", 50), ("left", 100), ("right", 100)]:
+            el = OxmlElement(f"w:{side}")
+            el.set(qn("w:w"), str(width))
+            el.set(qn("w:type"), "dxa")
+            margins.append(el)
+        tbl_pr.append(margins)
+        header_row = table.rows[0]._tr.get_or_add_trPr()
+        repeat = OxmlElement("w:tblHeader")
+        repeat.set(qn("w:val"), "true")
+        header_row.append(repeat)
+        for i, row in enumerate(table.rows[1:], start=1):
+            if i % 2 == 0:
+                for cell in row.cells:
+                    self._shade(cell._tc, ZEBRA_FILL)
+
+    @staticmethod
+    def _mono(run, size: float) -> None:
+        """Monospace for every script (Word otherwise falls back per character range)."""
+        run.font.name = MONO
+        run.font.size = Pt(size)
+        fonts = run._r.get_or_add_rPr().get_or_add_rFonts()
+        for attr in ("ascii", "hAnsi", "cs", "eastAsia"):
+            fonts.set(qn(f"w:{attr}"), MONO)
 
     def _field(self, paragraph, instruction: str, size: float = 10.5) -> None:
         run = paragraph.add_run()
@@ -121,6 +252,8 @@ class ReportBuilder:
             if tag:
                 el = OxmlElement("w:fldChar")
                 el.set(qn("w:fldCharType"), tag)
+                if tag == "begin" and instruction.startswith("TOC"):
+                    el.set(qn("w:dirty"), "true")  # Word rebuilds the TOC when opening
             else:
                 el = OxmlElement("w:instrText")
                 el.set(qn("xml:space"), "preserve")
@@ -148,6 +281,9 @@ class ReportBuilder:
                 continue
             run_bold, italic, mono = bold, False, False
             if part.startswith("**") and part.endswith("**"):
+                if "`" in part:  # bold text with code inside: format the inside too
+                    self._inline(paragraph, part[2:-2], size=size, bold=True)
+                    continue
                 part, run_bold = part[2:-2], True
             elif part.startswith("`") and part.endswith("`"):
                 part, mono = part[1:-1], True
@@ -162,8 +298,7 @@ class ReportBuilder:
             run = paragraph.add_run(part)
             run.bold, run.italic = run_bold, italic
             if mono:
-                run.font.name = "Consolas"
-                run.font.size = Pt((size or 10.5) - 1)
+                self._mono(run, (size or 10.5) - 1.5)
             elif size:
                 run.font.size = Pt(size)
 
@@ -175,13 +310,38 @@ class ReportBuilder:
     # --- blocks ------------------------------------------------------------------------
 
     def heading(self, text: str, level: int) -> None:
-        self.doc.add_heading(text, level=min(level, 3))
+        new_page = (
+            self.v2 and level == 1 and text not in NO_PAGE_BREAK and not self._after_page_break()
+        )
+        h = self.doc.add_heading("", level=min(level, 3))
+        heading_size = {1: 16, 2: 13, 3: 11.5}[min(level, 3)]
+        self._inline(h, text)  # renders `code` in headings as monospace, not backticks
+        for run in h.runs:
+            if run.font.name == MONO:
+                self._mono(run, heading_size - 2)
+        if new_page:
+            h.paragraph_format.page_break_before = True
 
     def paragraph(self, text: str) -> None:
         self._inline(self.doc.add_paragraph(), text)
 
-    def bullet(self, text: str, numbered: bool = False) -> None:
+    def _new_number_sequence(self) -> int:
+        """A fresh numbering instance (starting at 1) based on the List Number style."""
+        numbering = self.doc.part.numbering_part.numbering_definitions._numbering
+        style_num_id = self.doc.styles["List Number"].element.pPr.numPr.numId.val
+        abstract_id = numbering.num_having_numId(style_num_id).abstractNumId.val
+        num = numbering.add_num(abstract_id)
+        num.add_lvlOverride(ilvl=0).add_startOverride(1)
+        return num.numId
+
+    def bullet(self, text: str, numbered: bool = False, restart: bool = False) -> None:
         p = self.doc.add_paragraph(style="List Number" if numbered else "List Bullet")
+        if numbered:
+            if restart or self._num_id is None:
+                self._num_id = self._new_number_sequence()
+            num_pr = p._p.get_or_add_pPr().get_or_add_numPr()
+            num_pr.get_or_add_ilvl().val = 0
+            num_pr.get_or_add_numId().val = self._num_id
         p.paragraph_format.space_after = Pt(3)
         self._inline(p, text)
 
@@ -198,8 +358,7 @@ class ReportBuilder:
         p.paragraph_format.space_after = Pt(8)
         p.paragraph_format.line_spacing = 1.0
         run = p.add_run("\n".join(lines))
-        run.font.name = "Consolas"
-        run.font.size = Pt(8)
+        self._mono(run, 7.5)
 
     def table(self, rows: list[list[str]]) -> None:
         header, body = rows[0], rows[1:]
@@ -222,7 +381,33 @@ class ReportBuilder:
                 self._inline(para, text, size=size)
                 if NUMERIC.match(text.strip()):
                     para.alignment = WD_ALIGN_PARAGRAPH.RIGHT
+        if self.v2:
+            self._v2_table(table)
+            self._fit_columns(table, rows)
         self.doc.add_paragraph().paragraph_format.space_after = Pt(2)
+
+    @staticmethod
+    def _compact(path: Path, max_width: int = 1600) -> Path:
+        """Embed a smaller copy of a screenshot (JPEG, at most 1600 px wide) to keep the
+        document small. The original in report/screenshots/ is left unchanged."""
+        out = BUILD / "img" / f"{path.stem}_white.jpg"
+        if out.exists() and out.stat().st_mtime >= path.stat().st_mtime:
+            return out
+        out.parent.mkdir(parents=True, exist_ok=True)
+        with Image.open(path) as img:
+            if img.mode in ("RGBA", "LA", "P"):
+                # window screenshots have a transparent shadow: put it on white, not black
+                rgba = img.convert("RGBA")
+                img = Image.new("RGB", rgba.size, "white")
+                img.paste(rgba, mask=rgba.getchannel("A"))
+            else:
+                img = img.convert("RGB")
+            if img.width > max_width:
+                img = img.resize(
+                    (max_width, round(img.height * max_width / img.width)), Image.LANCZOS
+                )
+            img.save(out, "JPEG", quality=88, optimize=True)
+        return out
 
     def image(self, kind: str, name: str, caption: str) -> None:
         folder = {"chart": CHARTS, "diagram": DIAGRAMS, "screenshot": SCREENSHOTS}[kind]
@@ -242,6 +427,8 @@ class ReportBuilder:
             p = self.doc.add_paragraph()
             p.alignment = WD_ALIGN_PARAGRAPH.CENTER
             p.paragraph_format.keep_with_next = True
+            if kind == "screenshot":
+                path = self._compact(path)
             p.add_run().add_picture(str(path), width=CONTENT_WIDTH)
         cap = self.doc.add_paragraph()
         cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -253,8 +440,18 @@ class ReportBuilder:
     def markdown(self, text: str) -> None:
         lines = self._fill(text).splitlines()
         i = 0
+        in_numbered_list = False
+        restart_numbering = False
         while i < len(lines):
             line = lines[i].rstrip()
+            is_numbered = bool(re.match(r"^\d+\. ", line))
+            if line:
+                # a list restarts where the text says "1." (a table between items 4 and 5
+                # must not reset the count)
+                restart_numbering = is_numbered and (
+                    line.startswith("1. ") or not in_numbered_list and self._num_id is None
+                )
+                in_numbered_list = is_numbered
             if not line:
                 i += 1
             elif line.startswith("```"):
@@ -290,7 +487,7 @@ class ReportBuilder:
                 self.bullet(re.sub(r"^\s*[-*] ", "", line))
                 i += 1
             elif re.match(r"^\d+\. ", line):
-                self.bullet(re.sub(r"^\d+\. ", "", line), numbered=True)
+                self.bullet(re.sub(r"^\d+\. ", "", line), numbered=True, restart=restart_numbering)
                 i += 1
             else:
                 para = [line]
@@ -338,11 +535,6 @@ class ReportBuilder:
         self.contribution_table()
         self.heading("Contents", 1)
         self._field(self.doc.add_paragraph(), 'TOC \\o "1-2" \\h \\z \\u')
-        note = self.doc.add_paragraph()
-        r = note.add_run(
-            "(In Word: right-click the table of contents > Update Field to refresh page numbers.)"
-        )
-        r.italic, r.font.size, r.font.color.rgb = True, Pt(8.5), GREY
         self.doc.add_page_break()
 
     def contribution_table(self) -> None:
@@ -356,18 +548,19 @@ class ReportBuilder:
     def build(self) -> Path:
         self.title_page()
         for name in SECTION_ORDER:
-            if name == "contributions":
-                self.heading("Member Contributions (detail)", 1)
-                self.paragraph(
-                    "The table at the start of this report lists each member's contribution. "
-                    "The work was split by component, and each member reviewed the others' parts."
-                )
-                self.contribution_table()
-                continue
             path = SECTIONS / name
             self.markdown(path.read_text(encoding="utf-8"))
         BUILD.mkdir(parents=True, exist_ok=True)
-        out = BUILD / f"{self.group['group_id']}.docx"
+        stem = self.group.get("file_name") or f"Group{self.group['group_id']}"
+        out = BUILD / f"{stem}{self.suffix}.docx"
+        self.doc.save(out)
+        return out
+
+    def build_preview(self, section_file: str) -> Path:
+        """One section only, styled as v2, for a quick look at the page design."""
+        self.markdown((SECTIONS / section_file).read_text(encoding="utf-8"))
+        BUILD.mkdir(parents=True, exist_ok=True)
+        out = BUILD / f"preview_{Path(section_file).stem}.docx"
         self.doc.save(out)
         return out
 
@@ -378,7 +571,16 @@ def main() -> None:
         group_file = REPORT / "group.example.json"
         print("report/group.json not found: using group.example.json (placeholder names)")
     group = json.loads(group_file.read_text())
-    builder = ReportBuilder(group)
+    if "--preview" in sys.argv:  # e.g. --preview 1_3_preprocessing.md
+        section = sys.argv[sys.argv.index("--preview") + 1]
+        print(
+            f"Wrote {ReportBuilder(group, preview=True).build_preview(section).relative_to(ROOT)}"
+        )
+        return
+    if "--v3" in sys.argv:  # v2 look + review fixes (TOC, list numbering, no internal notes)
+        builder = ReportBuilder(group, v2=True, suffix="_v3")
+    else:
+        builder = ReportBuilder(group, v2="--v2" in sys.argv)
     out = builder.build()
     print(f"Wrote {out.relative_to(ROOT)} ({builder.figure_no} figures)")
     if builder.missing:

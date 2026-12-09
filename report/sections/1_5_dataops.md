@@ -8,7 +8,7 @@ Code: `src/hotel_dataops/flows/pipeline_flow.py` (workflow) and `src/hotel_datao
 Prefect Cloud (cloud dashboard, scheduler, logs, artifacts, REST API)
         ▲  run states, logs, artifacts             │  "a run is due" (cron */2 * * * *)
         │                                           ▼
-This machine: `python -m hotel_dataops.flows.serve`  (polls Prefect Cloud and executes runs)
+This machine: python -m hotel_dataops.flows.serve    (polls Prefect Cloud and executes runs)
         │
         └── hotel-cancellation-pipeline (parent flow)
               ├── 1.2 Ingest data                          task
@@ -44,6 +44,8 @@ This machine: `python -m hotel_dataops.flows.serve`  (polls Prefect Cloud and ex
 - **Same code in and out of Prefect:** the step functions are plain Python. The flow passes a "runner" that executes each step as a named Prefect task, so the code tested on its own is the code that runs on the schedule.
 - **Hand-off between stages:** the sub-flows receive file paths (`data/raw/hotels.csv`, `data/processed/hotels_clean.pkl`) rather than large in-memory tables, because Prefect records flow parameters in the cloud.
 
+[[screenshot: vs_04_prefect_tasks | VS Code: Prefect tasks and artifact publishing in flows/pipeline_flow.py]]
+
 ## Deployment and schedule
 
 | Setting | Value |
@@ -51,7 +53,7 @@ This machine: `python -m hotel_dataops.flows.serve`  (polls Prefect Cloud and ex
 | Flow | `hotel-cancellation-pipeline` |
 | Deployment | `hotel-pipeline-every-2-min` |
 | Schedule | cron `*/2 * * * *` (every 2 minutes, on the even minute) |
-| Execution | `flow.serve()` on this machine; Prefect Cloud schedules runs and stores everything (decision D4) |
+| Execution | `flow.serve()` on this machine; Prefect Cloud schedules runs and stores everything |
 | Concurrency limit | 1: a new run waits if the previous one is still running |
 | Tags | `hotel-cancellation`, `dataops`, `assignment-1` |
 | Version | 0.1.0 |
@@ -81,7 +83,7 @@ uv run python -m hotel_dataops.flows.serve --once
 | Where | What |
 |---|---|
 | Prefect Cloud: run logs | Every step's own log lines (row counts, values imputed, checks passed, correlations found, model scores), plus Prefect's state changes for every flow and task run. Pipeline loggers are forwarded with `PREFECT_LOGGING_EXTRA_LOGGERS=hotel_dataops` |
-| Prefect Cloud: run and task states | Scheduled → Pending → Running → Completed/Failed, with start time and duration for each of the 27 runs per pipeline execution (3 flow runs + 24 task runs) |
+| Prefect Cloud: run and task states | Scheduled → Pending → Running → Completed/Failed, with start time and duration for each of the 3 flow runs and 27 task runs (25 steps + 2 sub-flows) of every pipeline execution |
 | Local file `logs/pipeline.log` | The same pipeline and run logs, rotating at 5 MB × 3 files |
 
 [[screenshot: pc_06_logs | Prefect Cloud: logs of a scheduled run, including the pipeline's own step logs]]
@@ -113,7 +115,9 @@ Every run publishes **24 artifacts** to Prefect Cloud: 23 tables and 1 markdown 
 
 [[screenshot: pc_07_artifacts | Prefect Cloud: artifacts published by the pipeline]]
 
-[[screenshot: pc_08_run_report | Prefect Cloud: the markdown run report artifact]]
+[[screenshot: pc_08_run_report | Prefect Cloud: run report artifact (20 versions, one per run): stage durations, row ledger, quality checks]]
+
+[[screenshot: pc_08b_run_report_model | Prefect Cloud: run report continued: top drivers and model comparison]]
 
 [[screenshot: pc_01_dashboard | Prefect Cloud: workspace dashboard (cloud dashboard of the application)]]
 
@@ -127,10 +131,12 @@ Charts (PNG) are written to `outputs/charts/` on every run and appear in this re
 | Raw-data validation | 5 checks (schema, row count, binary target, no missing target). A failure stops the run, and Prefect marks it **Failed** |
 | Clean-data quality gate | 5 checks after 1.3. A failure stops the run, and Prefect marks it **Failed** |
 | Concurrency | Limit 1, so runs never overlap |
-| Failure alert | A Prefect Cloud automation emails when a run of this flow ends in Failed or Crashed (screenshot in the evidence section) |
+| Failure alert | A Prefect Cloud automation emails when a run of this flow ends in Failed or Crashed. It fired for real when a run was interrupted by stopping the schedule (figures below) |
 | Built-in automations | Prefect Cloud's default "Unresponsive run detection" and "Cancellation recovery" are enabled |
 
 [[screenshot: pc_09_automation | Prefect Cloud: automation that emails on a failed or crashed run]]
+
+[[screenshot: pc_10_alert_email | The alert email Prefect Cloud sent when a run was interrupted (state Crashed), with the flow run name, IDs, link and state message]]
 
 ## Testing
 

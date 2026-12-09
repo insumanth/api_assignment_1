@@ -1,6 +1,6 @@
 # 3. API Access (Sub-Objective 2)
 
-All application details come from **Prefect Cloud's built-in REST API**, which is the same API that Prefect's own dashboard uses. No custom API is needed for 3.1–3.3. (The project's own FastAPI layer, described separately, is built on top of these calls.)
+All application details come from **Prefect Cloud's built-in REST API**, which is the same API that Prefect's own dashboard uses. No custom API is needed for 3.1–3.3. (The project's own FastAPI layer (3.4) is built on top of these calls.)
 
 | Item | Value |
 |---|---|
@@ -21,27 +21,31 @@ All application details come from **Prefect Cloud's built-in REST API**, which i
 | 5 | POST | `/flow_runs/count` | Number of runs per state | Run statistics and success rate |
 | 6 | GET | `/flow_runs/{id}` | One run in full | Drill into a single run |
 | 7 | POST | `/flow_runs/filter` (by parent run) | The two sub-flow runs (1.3, 1.4) of a run | Finds the workflows inside a run |
-| 8 | POST | `/task_runs/filter` | All 27 steps of a run with state and duration | Status of each pipeline stage |
+| 8 | POST | `/task_runs/filter` | All 27 task runs of a run (25 steps + 2 sub-flows) with state and duration | Status of each pipeline stage |
 | 9 | POST | `/logs/filter` | Activity logs of a run | The logged details of every step |
 | 10 | GET | `/artifacts/{key}/latest` | Latest run report (markdown) | The pipeline's own summary of its latest run |
 | 11 | POST | `/deployments/{id}/create_flow_run` | A new run (201 Created) | Triggers the pipeline on demand |
+
+[[screenshot: vs_05_api_client | VS Code: the Prefect Cloud REST API client and its endpoint list (api/prefect_client.py)]]
 
 ## 3.2 Display application details
 
 `uv run python -m hotel_dataops.api.show_app_details` calls the endpoints above and prints **eight application details**, more than the required four. It also saves every raw JSON response to `outputs/api/` as evidence.
 
-| # | Detail | Value retrieved (2026-12-07) |
+| # | Detail | Value retrieved (2026-12-08) |
 |---|---|---|
 | 1 | Flow | `hotel-cancellation-pipeline`, id `fab04da8-…`, created 2026-12-07 23:42 |
-| 2 | Deployment | `hotel-pipeline-every-2-min`, status READY, version 0.1.0, tags `hotel-cancellation, dataops, assignment-1`, concurrency limit 1, entrypoint `src/hotel_dataops/flows/pipeline_flow.py:hotel_pipeline` |
+| 2 | Deployment | `hotel-pipeline-every-2-min`, status READY, not paused, version 0.1.0, tags `hotel-cancellation, dataops, assignment-1`, concurrency limit 1, entrypoint `src/hotel_dataops/flows/pipeline_flow.py:hotel_pipeline` |
 | 3 | Schedule | cron `*/2 * * * *` (UTC), active |
-| 4 | Recent runs | Scheduled runs at 23:44, 23:46, 23:48, 23:50, 23:52 and 23:56, all Completed in 30–33 s |
-| 5 | Run statistics | 7 completed, 0 failed, 0 crashed: 100% success at the time of capture |
-| 6 | Task runs of the latest run | 27 task runs (1.2, 1.3.1–1.3.12, 1.4.1–1.4.10, model, report), all Completed; the slowest is feature importance (7.0 s) |
-| 7 | Logs of the latest run | 102 log records, ending "Pipeline finished in 31.4s: 119,390 -> 87,228 rows, selected model Random Forest" |
+| 4 | Recent runs | The 10 latest runs, started by the schedule from 00:18 to 00:36 on 2026-12-08, exactly 2 minutes apart, all Completed in 28–30 s |
+| 5 | Run statistics | 22 completed, 0 failed, 1 crashed (a run interrupted while stopping the schedule during testing), 61 scheduled ahead: 95.7% success at the time of capture |
+| 6 | Task runs of the latest run | 27 task runs of `pipeline-20261208-003602` (1.2, the two sub-flows, 1.3.1–1.3.12, 1.4.1–1.4.10, model, report), all Completed; the slowest step is feature importance (5.0 s) |
+| 7 | Logs of the latest run | 104 log records, ending "Pipeline finished in 27.3s: 119,390 -> 87,228 rows, selected Random Forest" |
 | 8 | Latest run report | Markdown artifact `hotel-pipeline-run-report` with stage durations, row ledger, checks, drivers and model metrics |
 
-[[screenshot: term_01_app_details | show_app_details: eight application details read from the Prefect Cloud REST API]]
+[[screenshot: term_01_app_details | show_app_details (1/2): flow, deployment, schedule, recent runs and run statistics from the Prefect Cloud REST API]]
+
+[[screenshot: term_01b_app_details | show_app_details (2/2): the 27 task runs, logs and latest run report]]
 
 **Sample response: GET `/deployments/name/hotel-cancellation-pipeline/hotel-pipeline-every-2-min` → 200 OK (fields abridged)**
 
@@ -96,9 +100,34 @@ Future scheduled runs have no start time yet, so the state filter keeps them out
 
 **14/14 passed against Prefect Cloud.**
 
-The flow run created by check 10 (`pipeline-20261207-235729`, tagged `triggered-via-api`) was then executed and Completed.
+The flow run created by check 10 (tagged `triggered-via-api`) was then picked up by the serve process and Completed, like the scheduled runs.
 
 [[screenshot: term_02_api_checks | api_checks: 14 status-code tests passing against Prefect Cloud]]
+
+**Sample request and response: trigger a run → 201 Created**
+
+```
+POST https://api.prefect.cloud/api/accounts/{account_id}/workspaces/{workspace_id}/deployments/59876acb-8f10-44dd-8446-81941f006001/create_flow_run
+Authorization: Bearer <Prefect API key>
+Content-Type: application/json
+
+{"tags": ["triggered-via-postman"]}
+```
+
+Response: **201 Created** (fields abridged)
+
+```json
+{
+  "id": "06b17099-6633-7641-8000-24207d5d9658",
+  "name": "daffy-skink",
+  "flow_id": "fab04da8-aa05-4c60-b826-9368e49b527e",
+  "flow_name": "hotel-cancellation-pipeline",
+  "deployment_id": "59876acb-8f10-44dd-8446-81941f006001",
+  "deployment_version": "0.1.0",
+  "parameters": {},
+  "tags": ["hotel-cancellation", "assignment-1", "triggered-via-postman", "dataops"]
+}
+```
 
 ### Status codes verified
 
@@ -127,9 +156,13 @@ The flow run created by check 10 (`pipeline-20261207-235729`, tagged `triggered-
 
 [[screenshot: pm_01_flow_200 | Postman: GET flow by name, 200 OK with tests passing]]
 
-[[screenshot: pm_02_task_runs_200 | Postman: POST task runs filter, 200 OK]]
+[[screenshot: pm_01b_deployment_200 | Postman: GET deployment by name, 200 OK (description, cron schedule, version), tests 4/4]]
 
-[[screenshot: pm_03_create_run_201 | Postman: POST create flow run, 201 Created]]
+[[screenshot: pm_01c_schedules_200 | Postman: GET deployment schedules, 200 OK: cron */2 * * * *, active]]
+
+[[screenshot: pm_02_task_runs_200 | Postman: POST task runs filter, 200 OK, tests 4/4]]
+
+[[screenshot: pm_03_create_run_201 | Postman: POST create flow run, 201 Created, tests 4/4]]
 
 [[screenshot: pm_04_not_found_404 | Postman: unknown flow run id, 404 Not Found]]
 

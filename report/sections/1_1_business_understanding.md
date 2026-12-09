@@ -52,5 +52,5 @@ Today these decisions rely on a single average cancellation rate. A hotel that k
 ## Scope and assumptions
 
 - The data covers two hotels in Portugal (a city hotel and a resort hotel) with arrivals from 1 July 2015 to 31 August 2017. Results describe these hotels and are not claimed to hold for every hotel.
-- The dataset has no booking ID. Exact duplicate rows are treated as duplicate records and removed (decision D11); this assumption is stated where the counts are reported.
+- The dataset has no booking ID. Exact duplicate rows are treated as duplicate records and removed; this assumption is stated where the counts are reported.
 - Only information available at booking time is used to explain or predict cancellation. Columns recorded after the outcome (`reservation_status`, `reservation_status_date`) are removed as target leakage.
