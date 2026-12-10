@@ -235,3 +235,7 @@ report/group.json
 report/screenshots/
 # macOS
 .DS_Store
+
+# screen recordings (large, stay local)
+*.mov
+*.mp4
